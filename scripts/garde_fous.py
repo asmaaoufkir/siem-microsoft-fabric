@@ -22,7 +22,7 @@ sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "generator")]
 from kql_client import Kusto          # noqa: E402
 import fabric_deploy                  # noqa: E402
 
-URI = os.environ.get("KUSTO_URL", "http://localhost:8089")
+URI = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089")
 DB = fabric_deploy.DATABASE + "_controle"
 
 

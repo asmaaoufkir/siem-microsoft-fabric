@@ -44,47 +44,29 @@
     | project Hour, EventDate, SourceType, EventCategory, EventResult, SrcCountry, TechniqueId, Events
 }
 
-.create-or-alter function with (folder='health') source_health() {
-    let ok = SecurityEvents | where TimeGenerated > ago(1d) | summarize LastEvent = max(TimeGenerated), Events24h = count(), P95LagSeconds = round(percentile(datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0, 95), 1) by SourceType;
-    let ko = parse_errors | where CollectedAt > ago(1d) | summarize ParseErrors24h = count() by SourceType;
-    ok
-    | lookup kind=leftouter ko on SourceType
-    | extend ParseErrors24h = coalesce(ParseErrors24h, 0)
-    | extend MinutesSilent = datetime_diff('minute', now(), LastEvent), ParseErrorPct = round(100.0 * ParseErrors24h / (ParseErrors24h + Events24h), 2)
-    | extend Health = case(MinutesSilent > 15, "Silent", ParseErrorPct > 1, "Parsing", P95LagSeconds > 60, "Lag", "OK")
-}
-
-// Mesure sur la vérité terrain (données simulées) : précision par règle
-.create-or-alter function with (folder='health') detection_quality() {
+// Pilotage du SOC : délais de détection, de prise en charge et de résolution, comparés aux objectifs
+.create-or-alter function with (folder='gold') soc_metrics() {
+    let steps = AlertTriage | summarize AckAt = minif(UpdatedAt, Status == "InProgress"), ClosedAt = maxif(UpdatedAt, Status == "Closed"), arg_max(UpdatedAt, Verdict) by AlertId;
     Alerts
-    | mv-expand EventId = EventIds to typeof(string)
-    | distinct RuleId, RuleName, EventId
-    | join kind=inner (SecurityEvents | project EventId, malicious = tostring(Labels.ground_truth) == "malicious") on EventId
-    | summarize EventsFired = count(), TruePositives = countif(malicious) by RuleId, RuleName
-    | extend FalsePositives = EventsFired - TruePositives, PrecisionPct = round(100.0 * TruePositives / EventsFired, 1)
+    | lookup kind=leftouter steps on AlertId
+    | lookup kind=leftouter SlaTargets on Severity
+    | extend DetectMin = datetime_diff('second', AlertTime, FirstSeen) / 60.0, AckMin = datetime_diff('second', AckAt, AlertTime) / 60.0, ResolveMin = datetime_diff('second', ClosedAt, AlertTime) / 60.0
+    | summarize AlertCount = count(), Acked = countif(isnotnull(AckAt)), Closed = countif(isnotnull(ClosedAt)), FalsePositives = countif(Verdict == "FalsePositive"),
+        MttdMin = round(avg(DetectMin), 1), MttaMin = round(avg(AckMin), 1), MttrMin = round(avg(ResolveMin), 1),
+        AckInTime = countif(AckMin <= AckMinutes), AckTargetMin = take_any(AckMinutes) by Severity, Priority
+    | extend SlaPct = iff(Acked == 0, real(null), round(100.0 * AckInTime / Acked, 0))
+    | project Priority, Severity, AlertCount, Acked, Closed, FalsePositives, MttdMin, MttaMin, AckTargetMin, SlaPct, MttrMin
 }
 
-.create-or-alter function with (folder='health') kill_chain_coverage() {
-    let alerted = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct EventId | extend byRule = true;
-    SecurityEvents
-    | where tostring(Labels.scenario) == "kill_chain"
-    | lookup kind=leftouter alerted on EventId
-    | summarize Events = count(), TaggedAtIngest = countif(isnotempty(TechniqueId)), Covered = countif(isnotempty(TechniqueId) or byRule == true) by Stage = tostring(Labels.stage)
-    | extend SignalsPct = round(100.0 * TaggedAtIngest / Events, 0), WithRulesPct = round(100.0 * Covered / Events, 0)
-}
-
-// Anomalies de volume sans seuil fixe (ML intégré à KQL)
-.create-or-alter function with (folder='hunting') auth_failure_anomalies(lookback:timespan) {
-    SecurityEvents
-    | where TimeGenerated > ago(lookback) and EventResult == "Failure" and EventCategory == "Authentication"
-    | make-series Failures = count() default = 0 on TimeGenerated from bin(ago(lookback), 15m) to bin(now(), 15m) step 15m by SourceType
-    | extend (Anomaly, Score, Baseline) = series_decompose_anomalies(Failures, 2.5, -1, 'linefit')
-}
-
-.create-or-alter function with (folder='hunting') entity_timeline(entity:string, lookback:timespan) {
-    SecurityEvents
-    | where TimeGenerated > ago(lookback)
-    | where SrcIpAddr == entity or DstIpAddr == entity or DvcHostname == entity or TargetUsername == entity
-    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, SrcIpAddr, DstIpAddr, DvcHostname, TargetUsername, TechniqueId, Url, CommandLine
-    | order by TimeGenerated asc
+// Simulation du travail des analystes sur les alertes anciennes : délais tirés de l'empreinte de l'alerte.
+// Sert à montrer les indicateurs du SOC ; ce ne sont pas des mesures d'une vraie équipe.
+.create-or-alter function with (folder='simulation') simulate_triage(asOf:datetime) {
+    let todo = Alerts | where AlertTime < asOf - 3h | join kind=leftanti AlertTriage on AlertId
+        | extend r1 = hash(AlertId, 100), r2 = hash(strcat(AlertId, "b"), 100), r3 = hash(strcat(AlertId, "c"), 3);
+    let truth = Alerts | mv-expand EventId = EventIds to typeof(string) | join kind=inner (SecurityEvents | where tostring(Labels.ground_truth) == "malicious" | project EventId) on EventId | distinct AlertId | extend Real = true;
+    let base = todo | lookup kind=leftouter truth on AlertId
+        | extend AckMin = case(Severity == "Critical", 3 + r1 / 6, Severity == "High", 8 + r1 / 2, 20 + r1 * 3), FixMin = 30 + r2;
+    union
+        (base | project AlertId, UpdatedAt = AlertTime + AckMin * 1m, Status = "InProgress", Analyst = strcat("analyste-", r3 + 1), Verdict = "", Comment = "Prise en charge (simulée)"),
+        (base | project AlertId, UpdatedAt = AlertTime + (AckMin + FixMin) * 1m, Status = "Closed", Analyst = strcat("analyste-", r3 + 1), Verdict = iff(Real == true or RuleId == "R20", "TruePositive", "FalsePositive"), Comment = "Clôture (simulée)")
 }

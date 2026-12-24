@@ -4,11 +4,13 @@
 
 .create-or-alter table bronze_raw ingestion json mapping "bronze_json" '[{"column":"CollectedAt","path":"$.CollectedAt"},{"column":"SourceType","path":"$.SourceType"},{"column":"Raw","path":"$.Raw"},{"column":"Labels","path":"$.Labels"}]'
 
-// Schéma normalisé : noms de champs ASIM (Microsoft Sentinel) + class_uid OCSF
-.create-merge table SecurityEvents (TimeGenerated:datetime, CollectedAt:datetime, EventId:string, SourceType:string, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string, TechniqueId:string, TacticName:string, SrcCountry:string, DstCountry:string, Labels:dynamic)
+// Schéma normalisé : noms de champs ASIM (Microsoft Sentinel) + class_uid OCSF.
+// Une nouvelle colonne s'ajoute toujours EN FIN de liste : .create-merge l'ajoute en fin de table existante,
+// et la sortie de l'update policy doit suivre exactement l'ordre des colonnes.
+.create-merge table SecurityEvents (TimeGenerated:datetime, CollectedAt:datetime, EventId:string, SourceType:string, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string, TechniqueId:string, TacticName:string, SrcCountry:string, DstCountry:string, Labels:dynamic, SessionId:string, AppName:string, AuthProtocol:string, ResultCode:string, ClockSkewSeconds:real, AdditionalFields:dynamic)
 
 // File des rejets (dead letter) : rien n'est perdu silencieusement
-.create-merge table parse_errors (CollectedAt:datetime, SourceType:string, Raw:string, ErrorType:string)
+.create-merge table parse_errors (CollectedAt:datetime, SourceType:string, Raw:string, ErrorType:string, Labels:dynamic)
 
 .create-merge table Alerts (AlertId:string, AlertTime:datetime, RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, TacticName:string, Entity:string, EntityType:string, SrcIpAddr:string, DvcHostname:string, FirstSeen:datetime, LastSeen:datetime, EventCount:long, Evidence:dynamic, EventIds:dynamic)
 
@@ -19,6 +21,8 @@
 .alter-merge table bronze_raw policy retention softdelete = 30d
 
 .alter-merge table SecurityEvents policy retention softdelete = 90d
+
+.alter-merge table parse_errors policy retention softdelete = 30d
 
 .alter-merge table Alerts policy retention softdelete = 365d
 

@@ -23,7 +23,7 @@ from kql_client import Kusto          # noqa: E402
 import build_powerbi                  # noqa: E402
 import build_dashboard                # noqa: E402
 
-URI = "http://localhost:8089"
+URI = "http://127.0.0.1:8089"
 KUSTO_TYPES = {"string": {"String"}, "int64": {"Int32", "Int64"}, "double": {"Double"}, "dateTime": {"DateTime"}}
 
 

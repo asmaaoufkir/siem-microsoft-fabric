@@ -58,7 +58,10 @@ class Kusto:
         self.mgmt(".set-or-replace ThreatIntel <| datatable(Indicator:string, Feed:string, Confidence:string)[\n" + values + "]")
 
     def run_detections(self, as_of: datetime) -> None:
-        self.mgmt(f".set-or-append Alerts <| new_alerts(datetime({as_of:%Y-%m-%dT%H:%M:%SZ}))")
+        """Idempotent : le créneau sert d'étiquette d'ingestion. Relancer le même créneau n'écrit rien,
+        même si le pipeline est réessayé ou lancé deux fois en parallèle."""
+        slot = f"{as_of:%Y-%m-%dT%H:%M:%SZ}"
+        self.mgmt(f""".set-or-append Alerts with (tags='["ingest-by:{slot}"]', ingestIfNotExists='["{slot}"]') <| new_alerts(datetime({slot}))""")
 
     def replay_detections(self, start: datetime, end: datetime, step_min: int = 15) -> int:
         """Rejoue la planification des règles sur l'historique, comme le pipeline en production."""

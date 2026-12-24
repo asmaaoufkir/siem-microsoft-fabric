@@ -24,7 +24,7 @@ sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "generator")]
 from kql_client import Kusto       # noqa: E402
 from siem_gen import Generator     # noqa: E402
 
-URI = os.environ.get("KUSTO_URL", "http://localhost:8089")
+URI = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089")
 DB = "soc_planification"
 STEP = 5          # minutes, comme le pipeline Fabric
 ACTIVATOR = 'Alerts | where AlertTime > ago(5m) and Severity in ("High", "Critical")'

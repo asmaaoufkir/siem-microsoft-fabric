@@ -1,34 +1,43 @@
 {
-  "bronze_rows": 5146,
-  "silver_rows": 5106,
-  "parse_error_rows": 40,
+  "bronze_rows": 6635,
+  "silver_rows": 6508,
+  "parse_error_rows": 127,
   "by_source": [
     {
+      "SourceType": "ai_gateway",
+      "Events": 751
+    },
+    {
+      "SourceType": "entra_id",
+      "Events": 604
+    },
+    {
       "SourceType": "linux_sshd",
-      "Events": 728
+      "Events": 805
     },
     {
       "SourceType": "nginx_access",
-      "Events": 2608
+      "Events": 2543
     },
     {
       "SourceType": "paloalto",
-      "Events": 1026
+      "Events": 1037
     },
     {
       "SourceType": "windows_security",
-      "Events": 744
+      "Events": 768
     }
   ],
   "geo_resolved_pct": 100.0,
+  "alerts": 50,
   "alerts_by_rule": [
     {
       "RuleId": "R01",
-      "Alerts": 6
+      "Alerts": 8
     },
     {
       "RuleId": "R02",
-      "Alerts": 3
+      "Alerts": 4
     },
     {
       "RuleId": "R03",
@@ -64,27 +73,63 @@
     },
     {
       "RuleId": "R11",
-      "Alerts": 6
+      "Alerts": 7
     },
     {
       "RuleId": "R12",
-      "Alerts": 3
+      "Alerts": 5
+    },
+    {
+      "RuleId": "R13",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R14",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R15",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R16",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R17",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R18",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R19",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R20",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R21",
+      "Alerts": 4
     }
   ],
   "detection_quality": [
     {
       "RuleId": "R01",
       "RuleName": "Force brute / password spray (20+ échecs)",
-      "EventsFired": 264,
-      "TruePositives": 264,
+      "EventsFired": 331,
+      "TruePositives": 331,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     },
     {
       "RuleId": "R02",
       "RuleName": "Connexion réussie après une série d'échecs",
-      "EventsFired": 3,
-      "TruePositives": 3,
+      "EventsFired": 4,
+      "TruePositives": 4,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     },
@@ -107,10 +152,10 @@
     {
       "RuleId": "R05",
       "RuleName": "Poste sur un chemin d'attaque (3 tactiques ou plus)",
-      "EventsFired": 87,
+      "EventsFired": 88,
       "TruePositives": 87,
-      "FalsePositives": 0,
-      "PrecisionPct": 100.0
+      "FalsePositives": 1,
+      "PrecisionPct": 98.9
     },
     {
       "RuleId": "R06",
@@ -155,18 +200,198 @@
     {
       "RuleId": "R11",
       "RuleName": "Communication avec un indicateur de menace (CTI)",
-      "EventsFired": 179,
-      "TruePositives": 179,
+      "EventsFired": 151,
+      "TruePositives": 151,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     },
     {
       "RuleId": "R12",
       "RuleName": "Connexion depuis un pays jamais vu pour l'utilisateur",
-      "EventsFired": 3,
-      "TruePositives": 3,
+      "EventsFired": 9,
+      "TruePositives": 9,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R13",
+      "RuleName": "Bombardement MFA puis connexion acceptée",
+      "EventsFired": 13,
+      "TruePositives": 13,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R14",
+      "RuleName": "Phishing par code d'appareil (device code)",
+      "EventsFired": 1,
+      "TruePositives": 1,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R15",
+      "RuleName": "Session cloud rejouée depuis un autre pays",
+      "EventsFired": 6,
+      "TruePositives": 6,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R16",
+      "RuleName": "Consentement OAuth à une application à risque",
+      "EventsFired": 1,
+      "TruePositives": 1,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R17",
+      "RuleName": "Injections de prompt répétées contre un agent IA",
+      "EventsFired": 8,
+      "TruePositives": 8,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R18",
+      "RuleName": "Agent IA qui extrait un volume anormal de données",
+      "EventsFired": 6,
+      "TruePositives": 6,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R19",
+      "RuleName": "Journal effacé ou protection désactivée",
+      "EventsFired": 2,
+      "TruePositives": 2,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R21",
+      "RuleName": "Balayage web (15+ requêtes hostiles)",
+      "EventsFired": 159,
+      "TruePositives": 159,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    }
+  ],
+  "detection_recall": [
+    {
+      "RuleId": "R01",
+      "Attacks": 8,
+      "Detected": 8,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R02",
+      "Attacks": 3,
+      "Detected": 3,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R03",
+      "Attacks": 2,
+      "Detected": 2,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R04",
+      "Attacks": 2,
+      "Detected": 2,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R05",
+      "Attacks": 2,
+      "Detected": 2,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R06",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R07",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R08",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R09",
+      "Attacks": 2,
+      "Detected": 2,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R10",
+      "Attacks": 2,
+      "Detected": 2,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R12",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R13",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R14",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R15",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R16",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R17",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R18",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R19",
+      "Attacks": 1,
+      "Detected": 1,
+      "RecallPct": 100.0
+    },
+    {
+      "RuleId": "R21",
+      "Attacks": 4,
+      "Detected": 4,
+      "RecallPct": 100.0
     }
   ],
   "kill_chain_coverage": [
@@ -251,96 +476,378 @@
       "WithRulesPct": 100.0
     }
   ],
-  "incidents": 10,
-  "top_risk": [
+  "silent_sources": [
     {
-      "Entity": "ws-finance-07",
-      "RiskIndex": 963.0,
-      "RiskLevel": "Critical",
-      "Rules": 8,
-      "Alerts": 8,
-      "Criticality": 4,
-      "AssetRole": "Poste Finance"
+      "AlertTime": "2026-12-24T21:14:00Z",
+      "Entity": "nginx_access",
+      "Evidence": {
+        "cause": "logs reçus mais illisibles : format changé ?",
+        "silent_minutes": 11.0,
+        "expected_events": 11.2,
+        "last_event_id": "890f23b1e753fbbf6fe1efde317e82aacda6577db62a97eb9bf8cb8b0e54766c"
+      }
     },
     {
-      "Entity": "ws-dev-12",
+      "AlertTime": "2026-12-24T12:44:00Z",
+      "Entity": "windows_security",
+      "Evidence": {
+        "cause": "plus aucun log reçu",
+        "silent_minutes": 41.0,
+        "expected_events": 10.8,
+        "last_event_id": "eca3c1125fad025c9839f05b6406a44c795366025b85b2ca26daa593cfcf8546"
+      }
+    }
+  ],
+  "attack_replay": [
+    {
+      "Scenario": "ssh_brute_force",
+      "Stages": 1,
+      "Events": 60,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 6,
+      "Rules": "R01"
+    },
+    {
+      "Scenario": "mfa_fatigue",
+      "Stages": 3,
+      "Events": 14,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 9,
+      "Rules": "R02, R11, R12, R13, R16"
+    },
+    {
+      "Scenario": "web_scan",
+      "Stages": 1,
+      "Events": 50,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 12,
+      "Rules": "R21"
+    },
+    {
+      "Scenario": "device_code_phishing",
+      "Stages": 2,
+      "Events": 9,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 15,
+      "Rules": "R11, R12, R14, R15"
+    },
+    {
+      "Scenario": "kill_chain",
+      "Stages": 10,
+      "Events": 110,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 3,
+      "Rules": "R01, R02, R03, R04, R05, R09, R10, R11, R12, R21"
+    },
+    {
+      "Scenario": "cve_attempts",
+      "Stages": 1,
+      "Events": 8,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 6,
+      "Rules": "R06, R07, R08, R11"
+    },
+    {
+      "Scenario": "prompt_injection",
+      "Stages": 1,
+      "Events": 9,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 9,
+      "Rules": "R17"
+    },
+    {
+      "Scenario": "ssh_brute_force",
+      "Stages": 1,
+      "Events": 60,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 12,
+      "Rules": "R01, R11"
+    },
+    {
+      "Scenario": "ai_agent_exfiltration",
+      "Stages": 1,
+      "Events": 6,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 15,
+      "Rules": "R18"
+    },
+    {
+      "Scenario": "ssh_brute_force_late",
+      "Stages": 1,
+      "Events": 40,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 57,
+      "Rules": "R01"
+    },
+    {
+      "Scenario": "ssh_brute_force",
+      "Stages": 2,
+      "Events": 61,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 8,
+      "Rules": "R01, R02"
+    },
+    {
+      "Scenario": "log_forging",
+      "Stages": 1,
+      "Events": 30,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 10,
+      "Rules": "R01"
+    },
+    {
+      "Scenario": "web_scan",
+      "Stages": 1,
+      "Events": 50,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 12,
+      "Rules": "R11, R21"
+    },
+    {
+      "Scenario": "defense_impairment",
+      "Stages": 1,
+      "Events": 2,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 15,
+      "Rules": "R19"
+    },
+    {
+      "Scenario": "ssh_brute_force",
+      "Stages": 1,
+      "Events": 60,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 3,
+      "Rules": "R01"
+    },
+    {
+      "Scenario": "kill_chain",
+      "Stages": 10,
+      "Events": 110,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 6,
+      "Rules": "R01, R02, R03, R04, R05, R09, R10, R11, R21"
+    },
+    {
+      "Scenario": "stolen_password",
+      "Stages": 1,
+      "Events": 1,
+      "Verdict": "DÉTECTÉE",
+      "DetectedAfterMin": 15,
+      "Rules": "R12"
+    }
+  ],
+  "incidents": 18,
+  "top_risk": [
+    {
+      "Entity": "ws-hr-03",
+      "RiskIndex": 758.0,
+      "RiskLevel": "Critical",
+      "Rules": 7,
+      "Alerts": 7,
+      "Criticality": 3,
+      "AssetRole": "Poste RH"
+    },
+    {
+      "Entity": "ws-sales-21",
       "RiskIndex": 688.0,
       "RiskLevel": "Critical",
       "Rules": 8,
       "Alerts": 8,
       "Criticality": 2,
-      "AssetRole": "Poste développeur"
+      "AssetRole": "Poste commercial"
+    },
+    {
+      "Entity": "103.99.0.83",
+      "RiskIndex": 315.0,
+      "RiskLevel": "Critical",
+      "Rules": 5,
+      "Alerts": 5,
+      "Criticality": 1,
+      "AssetRole": ""
     },
     {
       "Entity": "web-prod-01",
       "RiskIndex": 193.0,
       "RiskLevel": "High",
       "Rules": 2,
-      "Alerts": 4,
+      "Alerts": 3,
       "Criticality": 4,
       "AssetRole": "Serveur web"
     },
     {
-      "Entity": "45.155.205.236",
-      "RiskIndex": 135.0,
-      "RiskLevel": "Medium",
-      "Rules": 3,
-      "Alerts": 3,
+      "Entity": "80.94.95.131",
+      "RiskIndex": 185.0,
+      "RiskLevel": "High",
+      "Rules": 4,
+      "Alerts": 4,
       "Criticality": 1,
       "AssetRole": ""
-    },
-    {
-      "Entity": "bastion-01",
-      "RiskIndex": 79.0,
-      "RiskLevel": "Medium",
-      "Rules": 1,
-      "Alerts": 1,
-      "Criticality": 4,
-      "AssetRole": "Bastion"
     }
   ],
   "source_health": [
     {
+      "SourceType": "ai_gateway",
+      "Events24h": 751,
+      "ParseErrors24h": 0,
+      "ParseErrorPct": 0.0,
+      "P95LagSeconds": 5.9,
+      "Duplicates24h": 7,
+      "SkewedEvents": 0,
+      "Health": "OK"
+    },
+    {
+      "SourceType": "entra_id",
+      "Events24h": 604,
+      "ParseErrors24h": 0,
+      "ParseErrorPct": 0.0,
+      "P95LagSeconds": 5.9,
+      "Duplicates24h": 9,
+      "SkewedEvents": 0,
+      "Health": "OK"
+    },
+    {
       "SourceType": "linux_sshd",
-      "Events24h": 728,
-      "ParseErrors24h": 21,
-      "ParseErrorPct": 2.8,
-      "P95LagSeconds": 5.7,
+      "Events24h": 805,
+      "ParseErrors24h": 23,
+      "ParseErrorPct": 2.78,
+      "P95LagSeconds": 479.0,
+      "Duplicates24h": 7,
+      "SkewedEvents": 0,
+      "Health": "Parsing"
+    },
+    {
+      "SourceType": "nginx_access",
+      "Events24h": 2543,
+      "ParseErrors24h": 104,
+      "ParseErrorPct": 3.93,
+      "P95LagSeconds": 5.8,
+      "Duplicates24h": 22,
+      "SkewedEvents": 0,
       "Health": "Parsing"
     },
     {
       "SourceType": "paloalto",
-      "Events24h": 1024,
+      "Events24h": 1036,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
-      "P95LagSeconds": 5.7,
+      "P95LagSeconds": 5.9,
+      "Duplicates24h": 11,
+      "SkewedEvents": 0,
       "Health": "OK"
     },
     {
       "SourceType": "windows_security",
-      "Events24h": 742,
+      "Events24h": 768,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
       "P95LagSeconds": 5.8,
-      "Health": "OK"
-    },
-    {
-      "SourceType": "nginx_access",
-      "Events24h": 2602,
-      "ParseErrors24h": 18,
-      "ParseErrorPct": 0.69,
-      "P95LagSeconds": 5.7,
+      "Duplicates24h": 5,
+      "SkewedEvents": 8,
       "Health": "OK"
     }
   ],
-  "materialized_view_events": 5106,
-  "anomaly_series": 2,
+  "soc_metrics": [
+    {
+      "Priority": "P1",
+      "Severity": "Critical",
+      "AlertCount": 5,
+      "Acked": 4,
+      "Closed": 4,
+      "FalsePositives": 0,
+      "MttdMin": 21.9,
+      "MttaMin": 11.3,
+      "AckTargetMin": 15,
+      "SlaPct": 75.0,
+      "MttrMin": 100.0
+    },
+    {
+      "Priority": "P2",
+      "Severity": "High",
+      "AlertCount": 17,
+      "Acked": 13,
+      "Closed": 13,
+      "FalsePositives": 0,
+      "MttdMin": 16.1,
+      "MttaMin": 27.7,
+      "AckTargetMin": 60,
+      "SlaPct": 100.0,
+      "MttrMin": 115.2
+    },
+    {
+      "Priority": "P3",
+      "Severity": "Medium",
+      "AlertCount": 28,
+      "Acked": 27,
+      "Closed": 27,
+      "FalsePositives": 0,
+      "MttdMin": 10.9,
+      "MttaMin": 159.4,
+      "AckTargetMin": 480,
+      "SlaPct": 100.0,
+      "MttrMin": 237.1
+    }
+  ],
+  "attack_graph": [
+    {
+      "Host": "ws-hr-03",
+      "Step": "canal C2",
+      "TargetRole": "",
+      "MinutesAfterEntry": 2
+    },
+    {
+      "Host": "ws-hr-03",
+      "Step": "identifiants administrateur",
+      "TargetRole": "Contrôleur de domaine",
+      "MinutesAfterEntry": 7
+    },
+    {
+      "Host": "ws-hr-03",
+      "Step": "compte créé",
+      "TargetRole": "",
+      "MinutesAfterEntry": 9
+    },
+    {
+      "Host": "ws-hr-03",
+      "Step": "exfiltration",
+      "TargetRole": "",
+      "MinutesAfterEntry": 18
+    },
+    {
+      "Host": "ws-sales-21",
+      "Step": "canal C2",
+      "TargetRole": "",
+      "MinutesAfterEntry": 2
+    },
+    {
+      "Host": "ws-sales-21",
+      "Step": "identifiants administrateur",
+      "TargetRole": "Contrôleur de domaine",
+      "MinutesAfterEntry": 7
+    },
+    {
+      "Host": "ws-sales-21",
+      "Step": "compte créé",
+      "TargetRole": "",
+      "MinutesAfterEntry": 9
+    },
+    {
+      "Host": "ws-sales-21",
+      "Step": "exfiltration",
+      "TargetRole": "",
+      "MinutesAfterEntry": 18
+    }
+  ],
+  "materialized_view_events": 6508,
+  "anomaly_series": 3,
   "checks": {
     "aucune ligne perdue (silver + rejets = bronze)": true,
     "vue matérialisée cohérente avec silver": true,
-    "les 12 règles se déclenchent": true,
-    "précision >= 90 % par règle": true,
-    "chaque étape de la kill chain est détectée": true
+    "les 21 règles se déclenchent": true,
+    "précision >= 95 % par règle": true,
+    "rappel >= 80 % par règle": true,
+    "chaque étape de la kill chain est détectée": true,
+    "chaque attaque injectée est détectée": true
   },
-  "run_at_utc": "2026-12-24T23:06:00+00:00"
+  "run_at_utc": "2026-12-24T23:29:00+00:00",
+  "duration_s": 71
 }

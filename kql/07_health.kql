@@ -1,0 +1,94 @@
+// Santé du SIEM et qualité des détections : peut-on faire confiance à ce que montrent les tableaux de bord ?
+
+.create-or-alter function with (folder='health') source_health() {
+    let ok = SecurityEvents | where TimeGenerated > ago(1d) | summarize LastEvent = max(TimeGenerated), Events24h = count(), Distinct24h = dcount(EventId, 2), P95LagSeconds = round(percentile(datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0, 95), 1), SkewedEvents = countif(ClockSkewSeconds > 300) by SourceType;
+    let ko = parse_errors | where CollectedAt > ago(1d) | summarize ParseErrors24h = count() by SourceType;
+    ok
+    | lookup kind=leftouter ko on SourceType
+    | extend ParseErrors24h = coalesce(ParseErrors24h, 0)
+    | extend MinutesSilent = datetime_diff('minute', now(), LastEvent), ParseErrorPct = round(100.0 * ParseErrors24h / (ParseErrors24h + Events24h), 2), Duplicates24h = max_of(Events24h - Distinct24h, 0)
+    | extend Health = case(MinutesSilent > 15, "Silent", ParseErrorPct > 1, "Parsing", P95LagSeconds > 60, "Lag", "OK")
+    | project-away Distinct24h
+}
+
+.create-or-alter function with (folder='health') source_heatmap(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e)
+    | summarize Events = count() by Slot = bin(TimeGenerated, 15m), SourceType
+}
+
+// Retard entre l'événement et sa collecte, par quart d'heure
+.create-or-alter function with (folder='health') ingest_lag(s:datetime, e:datetime) {
+    SecurityEvents
+    | where CollectedAt between (s .. e) and ClockSkewSeconds <= 0
+    | extend Lag = datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0
+    | summarize P50 = round(percentile(Lag, 50), 1), P95 = round(percentile(Lag, 95), 1) by Slot = bin(CollectedAt, 15m)
+}
+
+// Champs utiles réellement remplis, par source
+.create-or-alter function with (folder='health') field_completeness(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e)
+    | summarize Events = count(), SrcIpPct = round(100.0 * countif(isnotempty(SrcIpAddr)) / count(), 0), UserPct = round(100.0 * countif(isnotempty(TargetUsername)) / count(), 0),
+        HostPct = round(100.0 * countif(isnotempty(DvcHostname)) / count(), 0), CountryPct = round(100.0 * countif(isnotempty(SrcCountry)) / count(), 0), TaggedPct = round(100.0 * countif(isnotempty(TechniqueId)) / count(), 1) by SourceType
+}
+
+// Regroupe les lignes rejetées par motif : dit en un coup d'œil quel format a changé
+.create-or-alter function with (folder='health') reject_patterns(s:datetime, e:datetime) {
+    parse_errors
+    | where CollectedAt between (s .. e)
+    | extend Shape = replace_regex(replace_regex(Raw, @'"[^"]*"?', '"…"'), @"[\d.:TZ/-]{4,}", "#")
+    | summarize Rejects = count(), Example = take_any(Raw), FirstSeen = min(CollectedAt), LastSeen = max(CollectedAt) by SourceType, Shape = substring(Shape, 0, 80)
+}
+
+// ---------------------------------------------------------------------- mesures sur la vérité terrain simulée
+.create-or-alter function with (folder='health') detection_quality() {
+    Alerts
+    | mv-expand EventId = EventIds to typeof(string)
+    | distinct RuleId, RuleName, EventId
+    | join kind=inner (SecurityEvents | summarize malicious = take_any(tostring(Labels.ground_truth) == "malicious") by EventId) on EventId
+    | summarize EventsFired = count(), TruePositives = countif(malicious) by RuleId, RuleName
+    | extend FalsePositives = EventsFired - TruePositives, PrecisionPct = round(100.0 * TruePositives / EventsFired, 1)
+}
+
+// Rappel par règle : part des attaques injectées visées par la règle qui ont produit au moins une alerte
+.create-or-alter function with (folder='health') detection_recall() {
+    let hits = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct RuleId, EventId
+        | join kind=inner (SecurityEvents | where isnotempty(Labels.attack_id) | project EventId, AttackId = tostring(Labels.attack_id)) on EventId | distinct RuleId, AttackId | extend Hit = true;
+    SecurityEvents
+    | where isnotempty(Labels.attack_id)
+    | extend Scenario = tostring(Labels.scenario), Stage = coalesce(tostring(Labels.cve), tostring(Labels.stage))
+    | distinct AttackId = tostring(Labels.attack_id), Scenario, Stage
+    | join kind=inner SimTargets on Scenario, Stage
+    | distinct RuleId, AttackId
+    | lookup kind=leftouter hits on RuleId, AttackId
+    | summarize Attacks = count(), Detected = countif(Hit == true) by RuleId
+    | extend RecallPct = round(100.0 * Detected / Attacks, 0)
+}
+
+.create-or-alter function with (folder='health') kill_chain_coverage() {
+    let alerted = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct EventId | extend byRule = true;
+    SecurityEvents
+    | where tostring(Labels.scenario) == "kill_chain"
+    | lookup kind=leftouter alerted on EventId
+    | summarize Events = count(), TaggedAtIngest = countif(isnotempty(TechniqueId)), Covered = countif(isnotempty(TechniqueId) or byRule == true) by Stage = tostring(Labels.stage)
+    | extend SignalsPct = round(100.0 * TaggedAtIngest / Events, 0), WithRulesPct = round(100.0 * Covered / Events, 0)
+}
+
+// Rejeu de chaque attaque simulée : combien d'étapes vues, et au bout de combien de minutes
+.create-or-alter function with (folder='health') attack_replay() {
+    let ev = materialize(SecurityEvents | where isnotempty(Labels.attack_id) | project EventId, TimeGenerated, AttackId = tostring(Labels.attack_id), Scenario = tostring(Labels.scenario), Stage = tostring(Labels.stage));
+    let fired = Alerts | mv-expand EventId = EventIds to typeof(string) | project EventId, AlertTime, RuleId | join kind=inner ev on EventId | summarize FirstAlert = min(AlertTime), Rules = strcat_array(array_sort_asc(make_set(RuleId)), ", ") by AttackId;
+    ev
+    | summarize Start = min(TimeGenerated), Events = count_distinct(EventId), Stages = dcount(Stage) by AttackId, Scenario
+    | lookup kind=leftouter fired on AttackId
+    | extend DetectedAfterMin = datetime_diff('minute', FirstAlert, Start), Verdict = iff(isnull(FirstAlert), "NON DÉTECTÉE", "DÉTECTÉE")
+    | project Start, Scenario, Stages, Events, Verdict, DetectedAfterMin, Rules, AttackId
+}
+
+// Événements normaux étiquetés ATT&CK : candidats aux faux positifs si on alertait sur chaque signal
+.create-or-alter function with (folder='health') benign_tagged(s:datetime, e:datetime) {
+    signals(s, e)
+    | summarize Tagged = count(), Benign = countif(tostring(Labels.ground_truth) != "malicious") by TechniqueId, TacticName
+    | extend BenignPct = round(100.0 * Benign / Tagged, 1)
+}

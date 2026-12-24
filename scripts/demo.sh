@@ -4,7 +4,7 @@
 # le même code KQL que dans l'Eventhouse Fabric (base remplie par tests/test_siem.py).
 set -euo pipefail
 
-KUSTO_URL="${KUSTO_URL:-http://localhost:8089}"
+KUSTO_URL="${KUSTO_URL:-http://127.0.0.1:8089}"
 KUSTO_DB="${KUSTO_DB:-soc_test}"
 
 kql() {

@@ -1,0 +1,126 @@
+// Chasse (threat hunting) : corrélations entre sources, par attaquant, par poste et par chemin
+
+.create-or-alter function with (folder='hunting') signals(s:datetime, e:datetime) {
+    SecurityEvents | where TimeGenerated between (s .. e) and isnotempty(TechniqueId)
+}
+
+// Acteurs externes classés par risque : tactiques x sources x point d'appui obtenu
+.create-or-alter function with (folder='hunting') attackers(s:datetime, e:datetime) {
+    signals(s, e)
+    | where is_public_ip(SrcIpAddr)
+    | summarize Signals = count_distinct(EventId), Sources = dcount(SourceType), Tactics = dcount(TacticName), Techniques = strcat_array(array_sort_asc(make_set(TechniqueId)), ", "),
+        Foothold = countif(TechniqueId == "T1133" or (EventCategory == "Authentication" and EventResult == "Success")) > 0, FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Country = take_any(SrcCountry) by SrcIpAddr
+    | extend Risk = min_of(100, Tactics * 15 + (Sources - 1) * 25 + iff(Foothold, 30, 0) + iff(Signals >= 50, 5, 0)), ActiveMin = datetime_diff('minute', LastSeen, FirstSeen)
+    | project SrcIpAddr, Country, Risk, Foothold = iff(Foothold, "CONNECTÉ", "-"), Tactics, Sources, Techniques, Signals, FirstSeen, ActiveMin
+}
+
+// Chemin d'attaque par poste, en minutes après le premier signal
+.create-or-alter function with (folder='hunting') attack_paths(s:datetime, e:datetime) {
+    let sig = materialize(signals(s, e) | where isnotempty(DvcHostname) and SourceType == "windows_security");
+    let anchor = sig | where TacticName in ("Initial Access", "Credential Access") | summarize Anchor = max(TimeGenerated) by DvcHostname;
+    sig
+    | lookup kind=inner anchor on DvcHostname
+    | where TimeGenerated between (Anchor - 2h .. Anchor + 2h)
+    | summarize T = min(TimeGenerated), N = count_distinct(EventId) by DvcHostname, TacticName
+    | as steps
+    | lookup (steps | summarize Start = min(T) by DvcHostname) on DvcHostname
+    | order by DvcHostname asc, T asc
+    | summarize Tactics = count(), Events = sum(N), FirstSeen = min(T), SpanMin = datetime_diff('minute', max(T), min(T)), Path = strcat_array(make_list(strcat("+", datetime_diff('minute', T, Start), " min ", TacticName)), " > ") by DvcHostname
+    | where Tactics >= 3
+}
+
+// Force brute / spray suivi ou non d'une connexion
+.create-or-alter function with (folder='hunting') auth_pivot(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e) and EventCategory == "Authentication" and is_public_ip(SrcIpAddr)
+    | invoke dedup()
+    | summarize Failures = countif(EventResult == "Failure"), Successes = countif(EventResult == "Success"), Accounts = dcount(TargetUsername), LoggedOnAs = make_set_if(TargetUsername, EventResult == "Success", 5), Targets = make_set_if(DvcHostname, isnotempty(DvcHostname), 5) by SrcIpAddr
+    | where Failures >= 10
+    | project SrcIpAddr, Verdict = case(Successes > 0, "COMPROMIS", Accounts >= 4, "SPRAY", "FORCE BRUTE"), Failures, Accounts, Successes, LoggedOnAs = strcat_array(LoggedOnAs, ", "), Targets = strcat_array(Targets, ", ")
+}
+
+// Sessions régulières d'un poste interne vers une IP Internet, avec ou sans gros envoi
+.create-or-alter function with (folder='hunting') beaconing(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e) and EventCategory == "NetworkSession" and NetworkDirection == "Outbound"
+    | invoke dedup()
+    | summarize Sessions = count(), Active = dcount(bin(TimeGenerated, 1m), 4), T0 = min(TimeGenerated), T1 = max(TimeGenerated), MaxB = max(SrcBytes) by SrcIpAddr, DstIpAddr, DstCountry
+    | where Sessions >= 8
+    | extend SpanMin = datetime_diff('minute', T1, T0) + 1, IntervalSec = round(datetime_diff('second', T1, T0) / (Sessions - 1.0), 0)
+    | extend RegularPct = round(100.0 * Active / SpanMin, 0)
+    | extend Regular = IntervalSec <= 300 and RegularPct >= 50
+    | project SrcIpAddr, DstIpAddr, DstCountry, Verdict = case(Regular and MaxB > 50000000, "BEACON + EXFIL", Regular, "BEACON", "irrégulier"), Sessions, IntervalSec, RegularPct, SpanMin, MaxMB = round(MaxB / 1048576.0, 1)
+}
+
+.create-or-alter function with (folder='hunting') egress_by_country(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e) and NetworkDirection == "Outbound"
+    | invoke dedup()
+    | summarize MB = round(sum(SrcBytes) / 1048576.0, 0), Sessions = count() by Country = iff(isempty(DstCountry), "inconnu", DstCountry)
+}
+
+// Une intrusion allume toute une colonne
+.create-or-alter function with (folder='hunting') tactic_timeline(s:datetime, e:datetime, step:timespan) {
+    signals(s, e)
+    | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticOrder) on TechniqueId
+    | summarize Signals = count() by Slot = bin(TimeGenerated, step), Tactic = strcat(iff(TacticOrder < 10, "0", ""), TacticOrder, " ", TacticName)
+}
+
+.create-or-alter function with (folder='hunting') web_attacks(s:datetime, e:datetime) {
+    signals(s, e)
+    | where EventCategory == "WebSession"
+    | summarize Requests = count_distinct(EventId), Attackers = dcount(SrcIpAddr) by Type = case(TechniqueId == "T1190", "Injection SQL", TechniqueId == "T1059.007", "XSS", TechniqueId == "T1083", "Traversée de répertoires", TechniqueId == "T1595.002", "Scanner", TechniqueId)
+}
+
+// Graphe d'attaque : IP externe -> poste -> autre cible. Les jointures en cascade deviennent un motif à chercher.
+.create-or-alter function with (folder='hunting') attack_edges(s:datetime, e:datetime) {
+    let ev = materialize(signals(s, e));
+    union
+        (ev | where TechniqueId == "T1133" | project Src = SrcIpAddr, Dst = DvcHostname, Link = "accès distant", At = TimeGenerated),
+        (ev | where EventType == "4648" | extend Dst = tostring(AdditionalFields.target_server) | where isnotempty(Dst) | project Src = DvcHostname, Dst, Link = "identifiants administrateur", At = TimeGenerated),
+        (ev | where EventType == "4720" | project Src = DvcHostname, Dst = strcat("compte ", TargetUsername), Link = "compte créé", At = TimeGenerated),
+        (Alerts | where FirstSeen between (s .. e) and RuleId == "R04" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.c2), Link = "canal C2", At = FirstSeen),
+        (Alerts | where FirstSeen between (s .. e) and RuleId == "R09" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.destination), Link = "exfiltration", At = FirstSeen)
+    | summarize At = min(At) by Src, Dst, Link
+}
+
+.create-or-alter function with (folder='hunting') attack_graph(s:datetime, e:datetime) {
+    let edges = attack_edges(s, e);
+    let nodes = union (edges | project Id = Src), (edges | project Id = Dst) | distinct Id | lookup kind=leftouter (Assets | project Id = Hostname, AssetRole, Criticality) on Id;
+    edges
+    | make-graph Src --> Dst with nodes on Id
+    | graph-match (attacker)-[entry]->(host)-[next]->(target)
+        where entry.Link == "accès distant" and next.At >= entry.At and next.At <= entry.At + 4h
+        project Attacker = attacker.Id, Host = host.Id, HostRole = host.AssetRole, Step = next.Link, Target = target.Id, TargetRole = target.AssetRole, MinutesAfterEntry = datetime_diff('minute', next.At, entry.At)
+}
+
+// Anomalies de volume sans seuil fixe (ML intégré à KQL)
+.create-or-alter function with (folder='hunting') auth_failure_anomalies(lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback) and EventResult == "Failure" and EventCategory == "Authentication"
+    | make-series Failures = count() default = 0 on TimeGenerated from bin(ago(lookback), 15m) to bin(now(), 15m) step 15m by SourceType
+    | extend (Anomaly, Score, Baseline) = series_decompose_anomalies(Failures, 2.5, -1, 'linefit')
+}
+
+.create-or-alter function with (folder='hunting') entity_timeline(entity:string, lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback)
+    | where SrcIpAddr == entity or DstIpAddr == entity or DvcHostname == entity or TargetUsername == entity
+    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, SrcIpAddr, DstIpAddr, DvcHostname, TargetUsername, TechniqueId, Url, CommandLine, AppName
+    | order by TimeGenerated asc
+}
+
+// Dossier d'enquête prêt à lire : un seul objet JSON par entité, pour un analyste ou pour un agent IA.
+// Les champs choisis par l'attaquant (URL, ligne de commande, nom de compte) sont listés dans untrusted_fields :
+// un agent doit les traiter comme des données, jamais comme des consignes.
+.create-or-alter function with (folder='hunting') investigation_pack(entity:string, lookback:timespan) {
+    let a = materialize(Alerts | where AlertTime > ago(lookback) and (Entity has entity or DvcHostname == entity or SrcIpAddr == entity));
+    let alerts = toscalar(a | order by RiskScore desc, AlertTime asc | take 20 | project x = bag_pack("time", AlertTime, "rule", RuleId, "name", RuleName, "severity", Severity, "technique", TechniqueId, "events", EventCount) | summarize make_list(x));
+    let ips = toscalar(a | where is_public_ip(SrcIpAddr) | summarize make_set(SrcIpAddr, 20));
+    let c2 = toscalar(a | where RuleId == "R04" | summarize make_set(tostring(Evidence.c2), 20));
+    let books = toscalar(a | lookup kind=inner (DetectionRules | project RuleId, Playbook) on RuleId | summarize make_set(Playbook));
+    let cmds = toscalar(SecurityEvents | where TimeGenerated > ago(lookback) and DvcHostname == entity and isnotempty(TechniqueId) and isnotempty(CommandLine) | summarize make_set(substring(CommandLine, 0, 120), 10));
+    let intel = toscalar(ThreatIntel | where set_has_element(array_concat(ips, c2), Indicator) | summarize make_set(strcat(Indicator, " (", Feed, ", ", Confidence, ")")));
+    let asset = toscalar(Assets | where Hostname == entity | project x = bag_pack("role", AssetRole, "criticality", Criticality, "owner", Owner) | take 1);
+    print Pack = bag_pack("entity", entity, "asset", asset, "alerts", alerts, "external_ips", ips, "c2", c2, "threat_intel", intel, "commands", cmds, "playbooks", books, "untrusted_fields", dynamic(["commands"]))
+}
