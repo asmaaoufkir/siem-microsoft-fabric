@@ -1,0 +1,70 @@
+table Incidents
+
+	measure 'Nb incidents' = COUNTROWS(Incidents)
+		formatString: #,##0
+
+	measure 'Incidents critiques' = CALCULATE([Nb incidents], Incidents[Severity] = "Critical")
+		formatString: #,##0
+
+	column IncidentId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: IncidentId
+
+	column IncidentDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: IncidentDate
+
+	column IncidentEntity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: IncidentEntity
+
+	column Severity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column AlertCount
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: AlertCount
+
+	column Tactics
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Tactics
+
+	column Rules
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Rules
+
+	column FirstSeen
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: FirstSeen
+
+	column LastSeen
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: LastSeen
+
+	column AssetRole
+		dataType: string
+		summarizeBy: none
+		sourceColumn: AssetRole
+
+	column Criticality
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Criticality
+
+	partition Incidents = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "incidents()")
+				in
+				    Source

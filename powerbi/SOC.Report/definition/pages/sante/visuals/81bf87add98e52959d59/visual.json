@@ -1,0 +1,130 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "81bf87add98e52959d59",
+  "position": {
+    "x": 340,
+    "y": 230,
+    "z": 2,
+    "width": 920,
+    "height": 470,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "RuleId"
+                }
+              },
+              "queryRef": "DetectionQuality.RuleId",
+              "nativeQueryRef": "RuleId"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "RuleName"
+                }
+              },
+              "queryRef": "DetectionQuality.RuleName",
+              "nativeQueryRef": "RuleName"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "EventsFired"
+                }
+              },
+              "queryRef": "DetectionQuality.EventsFired",
+              "nativeQueryRef": "EventsFired"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "TruePositives"
+                }
+              },
+              "queryRef": "DetectionQuality.TruePositives",
+              "nativeQueryRef": "TruePositives"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "FalsePositives"
+                }
+              },
+              "queryRef": "DetectionQuality.FalsePositives",
+              "nativeQueryRef": "FalsePositives"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "PrecisionPct"
+                }
+              },
+              "queryRef": "DetectionQuality.PrecisionPct",
+              "nativeQueryRef": "PrecisionPct"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Précision par règle (vérité terrain simulée)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

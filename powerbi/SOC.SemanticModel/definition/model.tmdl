@@ -1,0 +1,15 @@
+model Model
+	culture: fr-FR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+
+ref table Alerts
+ref table Events
+ref table Incidents
+ref table EntityRisk
+ref table SourceHealth
+ref table DetectionQuality
+ref table KillChainCoverage
+ref table Rules
+ref table Mitre
+ref table Calendar

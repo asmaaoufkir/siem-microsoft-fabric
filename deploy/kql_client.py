@@ -1,0 +1,85 @@
+"""
+Client Kusto minimal (bibliothèque standard), partagé par les tests locaux et le
+notebook Fabric : le même code déploie et alimente l'émulateur et l'Eventhouse.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+
+class Kusto:
+    def __init__(self, uri: str, database: str, token=None):
+        self.uri, self.database, self.token = uri.rstrip("/"), database, token
+
+    def _call(self, path: str, csl: str) -> list[dict]:
+        headers = {"Content-Type": "application/json; charset=utf-8", "Accept": "application/json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token() if callable(self.token) else self.token}"
+        req = urllib.request.Request(f"{self.uri}{path}", json.dumps({"db": self.database, "csl": csl}).encode("utf-8"), headers)
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                body = json.load(r)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Kusto {e.code}: {e.read().decode(errors='replace')[:1500]}\n--- commande ---\n{csl[:600]}") from None
+        table = body["Tables"][0]
+        names = [c["ColumnName"] for c in table["Columns"]]
+        if any(isinstance(row, dict) for row in table["Rows"]):      # erreur partielle dans la réponse
+            raise RuntimeError(f"Kusto: {table['Rows']}\n{csl[:600]}")
+        return [dict(zip(names, row)) for row in table["Rows"]]
+
+    def mgmt(self, csl: str) -> list[dict]:
+        return self._call("/v1/rest/mgmt", csl)
+
+    def query(self, csl: str) -> list[dict]:
+        return self._call("/v1/rest/query", csl)
+
+    # ------------------------------------------------------------------ déploiement
+    def run_script(self, text: str) -> int:
+        commands = split_commands(text)
+        for command in commands:
+            self.mgmt(command)
+        return len(commands)
+
+    # ------------------------------------------------------------------ données
+    def ingest_bronze(self, rows: list[dict], batch: int = 1000) -> None:
+        """Ingestion « inline » : adaptée à une simulation. En production : Eventstream."""
+        for i in range(0, len(rows), batch):
+            payload = "\n".join(json.dumps(r, separators=(",", ":")) for r in rows[i:i + batch])
+            self.mgmt(".ingest inline into table bronze_raw with (format='multijson', "
+                      "ingestionMappingReference='bronze_json') <|\n" + payload)
+
+    def load_threat_intel(self, rows: list[dict]) -> None:
+        values = ",\n".join(f'"{r["Indicator"]}","{r["Feed"]}","{r["Confidence"]}"' for r in rows)
+        self.mgmt(".set-or-replace ThreatIntel <| datatable(Indicator:string, Feed:string, Confidence:string)[\n" + values + "]")
+
+    def run_detections(self, as_of: datetime) -> None:
+        self.mgmt(f".set-or-append Alerts <| new_alerts(datetime({as_of:%Y-%m-%dT%H:%M:%SZ}))")
+
+    def replay_detections(self, start: datetime, end: datetime, step_min: int = 15) -> int:
+        """Rejoue la planification des règles sur l'historique, comme le pipeline en production."""
+        t, runs = start + timedelta(minutes=step_min), 0
+        while t < end + timedelta(minutes=step_min):
+            self.run_detections(min(t, end).astimezone(timezone.utc))
+            t += timedelta(minutes=step_min)
+            runs += 1
+        return runs
+
+
+def split_commands(text: str) -> list[str]:
+    """Découpe un script .kql : chaque commande commence par un point en colonne 0."""
+    commands, current = [], []
+    for line in text.splitlines():
+        if re.match(r"^\.[a-z]", line):
+            if current:
+                commands.append(current)
+            current = [line]
+        elif current and not (line.startswith("//")):
+            current.append(line)
+    if current:
+        commands.append(current)
+    return ["\n".join(c).strip() for c in commands]

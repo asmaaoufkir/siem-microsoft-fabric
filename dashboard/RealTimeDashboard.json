@@ -1,0 +1,448 @@
+{
+  "schema_version": "60",
+  "title": "SOC temps réel",
+  "autoRefresh": {
+    "enabled": true,
+    "defaultInterval": "30s"
+  },
+  "tiles": [
+    {
+      "id": "932d9a8a-8dfc-5369-9d74-74da9f770e02",
+      "title": "Événements",
+      "visualType": "card",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "469aa723-cfc1-569b-b966-348c6ae45434"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "fec6c651-fa79-560f-b268-3977878a6213",
+      "title": "Alertes",
+      "visualType": "card",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 4,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "564064f7-120e-5eb0-b8be-3d967ef55d85"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "1d314955-0fac-5538-a421-ce6b1f2a51de",
+      "title": "Alertes critiques",
+      "visualType": "card",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 8,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "67078749-1490-5d15-8611-a21b358b2348"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "7a615375-28a3-54a8-9e9e-299e7278d31c",
+      "title": "IP externes hostiles",
+      "visualType": "card",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 12,
+        "y": 0,
+        "width": 4,
+        "height": 3
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "ac215c39-e5fd-593e-bf26-8aa1366667db"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "975d2064-9f1a-5b20-9212-54c116945d7f",
+      "title": "Événements par source",
+      "visualType": "line",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "width": 16,
+        "height": 6
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "7c5c47da-b0fa-5cf7-9186-8588473f975e"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "1e75db02-2641-566c-a320-fde05184fa71",
+      "title": "Carte des attaques",
+      "visualType": "map",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 16,
+        "y": 0,
+        "width": 8,
+        "height": 9
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "31e5981d-b148-55f8-8a93-7d018367c969"
+      },
+      "visualOptions": {
+        "map__type": "bubble",
+        "map__latitudeColumn": "Latitude",
+        "map__longitudeColumn": "Longitude"
+      }
+    },
+    {
+      "id": "95a056d5-3a5f-5d1d-9e8f-eb5f1a923184",
+      "title": "Dernières alertes",
+      "visualType": "table",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 0,
+        "y": 9,
+        "width": 24,
+        "height": 8
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "bb486147-2212-534a-9b53-a28c26c5b3e9"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "0baf517a-7c83-5d44-9fe4-b0e33b7787f4",
+      "title": "Anomalies d'échecs d'authentification",
+      "visualType": "line",
+      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 24,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "c3224960-aea4-5042-999a-d9d3a7c0c5e9"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "fb5cbf2d-4647-5103-af18-84eff829949e",
+      "title": "Incidents corrélés",
+      "visualType": "table",
+      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "layout": {
+        "x": 0,
+        "y": 7,
+        "width": 24,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "5c79824c-c92d-5855-b6fb-9c29599123eb"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "48ec358b-3182-56a9-9980-ab5fa8de48cb",
+      "title": "Entités à risque",
+      "visualType": "table",
+      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "layout": {
+        "x": 0,
+        "y": 14,
+        "width": 12,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "23ffeac7-297d-5e3c-970a-ff19d1adc92a"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "3be6217f-26d2-5397-850b-d161acbee225",
+      "title": "Chronologie du poste le plus à risque",
+      "visualType": "table",
+      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "layout": {
+        "x": 12,
+        "y": 14,
+        "width": 12,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "c878fcd5-b204-5a08-85a7-c6e6558a0964"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "b7543c66-5a71-53fd-bb2c-33dcf8a4045a",
+      "title": "Santé des sources",
+      "visualType": "table",
+      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 24,
+        "height": 6
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "9c57d26b-3dbf-55d2-b20f-c9107ff55c64"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "6cc87e4a-f80d-596a-95ef-be4b28bbd53a",
+      "title": "Rejets de parsing",
+      "visualType": "line",
+      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "layout": {
+        "x": 0,
+        "y": 6,
+        "width": 12,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "5802447e-af07-591f-85af-97763f3bd008"
+      },
+      "visualOptions": {}
+    },
+    {
+      "id": "16bf177d-6976-531b-a5cd-b7cd7c65584b",
+      "title": "Précision des règles",
+      "visualType": "table",
+      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "layout": {
+        "x": 12,
+        "y": 6,
+        "width": 12,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "440cd5ee-1d3c-5d93-a55f-4d58daafbabf"
+      },
+      "visualOptions": {}
+    }
+  ],
+  "queries": [
+    {
+      "id": "469aa723-cfc1-569b-b966-348c6ae45434",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | count",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "564064f7-120e-5eb0-b8be-3d967ef55d85",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | count",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "67078749-1490-5d15-8611-a21b358b2348",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | where Severity == \"Critical\" | count",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "ac215c39-e5fd-593e-bf26-8aa1366667db",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where isnotempty(TechniqueId) and isnotempty(SrcCountry) | summarize dcount(SrcIpAddr)",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "7c5c47da-b0fa-5cf7-9186-8588473f975e",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | summarize Events = count() by bin(TimeGenerated, 15m), SourceType",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "31e5981d-b148-55f8-8a93-7d018367c969",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where isnotempty(TechniqueId) and isnotempty(SrcCountry)\n| summarize Signals = count() by SrcIpAddr\n| extend g = geo_info_from_ip_address(SrcIpAddr)\n| project SrcIpAddr, Signals, Latitude = todouble(g.latitude), Longitude = todouble(g.longitude)",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "bb486147-2212-534a-9b53-a28c26c5b3e9",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | project AlertTime, Severity, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "c3224960-aea4-5042-999a-d9d3a7c0c5e9",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "auth_failure_anomalies(1d)\n| mv-expand TimeGenerated to typeof(datetime), Failures to typeof(long), Baseline to typeof(real)\n| summarize Failures = sum(Failures), Baseline = sum(Baseline) by TimeGenerated",
+      "usedVariables": []
+    },
+    {
+      "id": "5c79824c-c92d-5855-b6fb-9c29599123eb",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "incidents() | order by LastSeen desc",
+      "usedVariables": []
+    },
+    {
+      "id": "23ffeac7-297d-5e3c-970a-ff19d1adc92a",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "entity_risk(1d) | top 15 by RiskIndex desc",
+      "usedVariables": []
+    },
+    {
+      "id": "c878fcd5-b204-5a08-85a7-c6e6558a0964",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "let e = toscalar(entity_risk(1d) | top 1 by RiskIndex desc | project Entity);\nSecurityEvents | where TimeGenerated > ago(1d) and DvcHostname == e and isnotempty(TechniqueId)\n| project TimeGenerated, DvcHostname, TechniqueId, TargetUsername, SrcIpAddr | order by TimeGenerated desc | take 100",
+      "usedVariables": []
+    },
+    {
+      "id": "9c57d26b-3dbf-55d2-b20f-c9107ff55c64",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "source_health()",
+      "usedVariables": []
+    },
+    {
+      "id": "5802447e-af07-591f-85af-97763f3bd008",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "parse_errors | where CollectedAt between (_startTime .. _endTime) | summarize Errors = count() by bin(CollectedAt, 1h), SourceType",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "440cd5ee-1d3c-5d93-a55f-4d58daafbabf",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "detection_quality() | order by RuleId asc",
+      "usedVariables": []
+    }
+  ],
+  "baseQueries": [],
+  "pages": [
+    {
+      "id": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "name": "SOC temps réel"
+    },
+    {
+      "id": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "name": "Investigation"
+    },
+    {
+      "id": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "name": "Santé du SIEM"
+    }
+  ],
+  "dataSources": [
+    {
+      "kind": "kusto-trident",
+      "scopeId": "kusto-trident",
+      "clusterUri": "__CLUSTER_URI__",
+      "database": "__DATABASE_ID__",
+      "name": "kqldb_soc",
+      "id": "b19a97b4-661a-535f-b95f-c02982b85a3c",
+      "workspace": "__WORKSPACE_ID__"
+    }
+  ],
+  "parameters": [
+    {
+      "kind": "duration",
+      "id": "bbe5bde4-03ef-53b5-8ee1-3646803e5c94",
+      "displayName": "Période",
+      "description": "",
+      "beginVariableName": "_startTime",
+      "endVariableName": "_endTime",
+      "defaultValue": {
+        "kind": "dynamic",
+        "count": 24,
+        "unit": "hours"
+      },
+      "showOnPages": {
+        "kind": "all"
+      }
+    }
+  ]
+}

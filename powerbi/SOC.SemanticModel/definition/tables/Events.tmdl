@@ -1,0 +1,55 @@
+table Events
+
+	measure 'Événements' = SUM(Events[Events])
+		formatString: #,##0
+
+	measure 'Échecs d''authentification' = CALCULATE([Événements], Events[EventCategory] = "Authentication", Events[EventResult] = "Failure")
+		formatString: #,##0
+
+	column Hour
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: Hour
+
+	column EventDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: EventDate
+
+	column SourceType
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SourceType
+
+	column EventCategory
+		dataType: string
+		summarizeBy: none
+		sourceColumn: EventCategory
+
+	column EventResult
+		dataType: string
+		summarizeBy: none
+		sourceColumn: EventResult
+
+	column SrcCountry
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SrcCountry
+
+	column TechniqueId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TechniqueId
+
+	column Events
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Events
+
+	partition Events = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "events_hourly()")
+				in
+				    Source

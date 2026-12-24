@@ -1,0 +1,346 @@
+{
+  "bronze_rows": 5146,
+  "silver_rows": 5106,
+  "parse_error_rows": 40,
+  "by_source": [
+    {
+      "SourceType": "linux_sshd",
+      "Events": 728
+    },
+    {
+      "SourceType": "nginx_access",
+      "Events": 2608
+    },
+    {
+      "SourceType": "paloalto",
+      "Events": 1026
+    },
+    {
+      "SourceType": "windows_security",
+      "Events": 744
+    }
+  ],
+  "geo_resolved_pct": 100.0,
+  "alerts_by_rule": [
+    {
+      "RuleId": "R01",
+      "Alerts": 6
+    },
+    {
+      "RuleId": "R02",
+      "Alerts": 3
+    },
+    {
+      "RuleId": "R03",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R04",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R05",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R06",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R07",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R08",
+      "Alerts": 1
+    },
+    {
+      "RuleId": "R09",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R10",
+      "Alerts": 2
+    },
+    {
+      "RuleId": "R11",
+      "Alerts": 6
+    },
+    {
+      "RuleId": "R12",
+      "Alerts": 3
+    }
+  ],
+  "detection_quality": [
+    {
+      "RuleId": "R01",
+      "RuleName": "Force brute / password spray (20+ échecs)",
+      "EventsFired": 264,
+      "TruePositives": 264,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R02",
+      "RuleName": "Connexion réussie après une série d'échecs",
+      "EventsFired": 3,
+      "TruePositives": 3,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R03",
+      "RuleName": "Identifiants explicites puis privilèges administrateur",
+      "EventsFired": 4,
+      "TruePositives": 4,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R04",
+      "RuleName": "Beaconing C2 (sessions régulières vers Internet)",
+      "EventsFired": 39,
+      "TruePositives": 39,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R05",
+      "RuleName": "Poste sur un chemin d'attaque (3 tactiques ou plus)",
+      "EventsFired": 87,
+      "TruePositives": 87,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R06",
+      "RuleName": "Tentative Log4Shell (CVE-2021-44228)",
+      "EventsFired": 4,
+      "TruePositives": 4,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R07",
+      "RuleName": "Tentative Spring4Shell (CVE-2022-22965)",
+      "EventsFired": 2,
+      "TruePositives": 2,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R08",
+      "RuleName": "Tentative Shellshock (CVE-2014-6271)",
+      "EventsFired": 2,
+      "TruePositives": 2,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R09",
+      "RuleName": "Transfert sortant volumineux (> 50 Mo)",
+      "EventsFired": 5,
+      "TruePositives": 5,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R10",
+      "RuleName": "Compte créé après un accès distant externe",
+      "EventsFired": 2,
+      "TruePositives": 2,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R11",
+      "RuleName": "Communication avec un indicateur de menace (CTI)",
+      "EventsFired": 179,
+      "TruePositives": 179,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    },
+    {
+      "RuleId": "R12",
+      "RuleName": "Connexion depuis un pays jamais vu pour l'utilisateur",
+      "EventsFired": 3,
+      "TruePositives": 3,
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
+    }
+  ],
+  "kill_chain_coverage": [
+    {
+      "Stage": "01-reconnaissance",
+      "Events": 50,
+      "TaggedAtIngest": 50,
+      "Covered": 50,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "02-initial-access",
+      "Events": 20,
+      "TaggedAtIngest": 20,
+      "Covered": 20,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "03-credential-access",
+      "Events": 80,
+      "TaggedAtIngest": 80,
+      "Covered": 80,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "04-initial-access",
+      "Events": 2,
+      "TaggedAtIngest": 2,
+      "Covered": 2,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "05-execution",
+      "Events": 2,
+      "TaggedAtIngest": 2,
+      "Covered": 2,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "06-discovery",
+      "Events": 6,
+      "TaggedAtIngest": 6,
+      "Covered": 6,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "07-privilege-escalation",
+      "Events": 4,
+      "TaggedAtIngest": 2,
+      "Covered": 4,
+      "SignalsPct": 50.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "08-persistence",
+      "Events": 2,
+      "TaggedAtIngest": 2,
+      "Covered": 2,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    },
+    {
+      "Stage": "09-command-and-control",
+      "Events": 48,
+      "TaggedAtIngest": 0,
+      "Covered": 37,
+      "SignalsPct": 0.0,
+      "WithRulesPct": 77.0
+    },
+    {
+      "Stage": "10-exfiltration",
+      "Events": 6,
+      "TaggedAtIngest": 6,
+      "Covered": 6,
+      "SignalsPct": 100.0,
+      "WithRulesPct": 100.0
+    }
+  ],
+  "incidents": 10,
+  "top_risk": [
+    {
+      "Entity": "ws-finance-07",
+      "RiskIndex": 963.0,
+      "RiskLevel": "Critical",
+      "Rules": 8,
+      "Alerts": 8,
+      "Criticality": 4,
+      "AssetRole": "Poste Finance"
+    },
+    {
+      "Entity": "ws-dev-12",
+      "RiskIndex": 688.0,
+      "RiskLevel": "Critical",
+      "Rules": 8,
+      "Alerts": 8,
+      "Criticality": 2,
+      "AssetRole": "Poste développeur"
+    },
+    {
+      "Entity": "web-prod-01",
+      "RiskIndex": 193.0,
+      "RiskLevel": "High",
+      "Rules": 2,
+      "Alerts": 4,
+      "Criticality": 4,
+      "AssetRole": "Serveur web"
+    },
+    {
+      "Entity": "45.155.205.236",
+      "RiskIndex": 135.0,
+      "RiskLevel": "Medium",
+      "Rules": 3,
+      "Alerts": 3,
+      "Criticality": 1,
+      "AssetRole": ""
+    },
+    {
+      "Entity": "bastion-01",
+      "RiskIndex": 79.0,
+      "RiskLevel": "Medium",
+      "Rules": 1,
+      "Alerts": 1,
+      "Criticality": 4,
+      "AssetRole": "Bastion"
+    }
+  ],
+  "source_health": [
+    {
+      "SourceType": "linux_sshd",
+      "Events24h": 728,
+      "ParseErrors24h": 21,
+      "ParseErrorPct": 2.8,
+      "P95LagSeconds": 5.7,
+      "Health": "Parsing"
+    },
+    {
+      "SourceType": "paloalto",
+      "Events24h": 1024,
+      "ParseErrors24h": 0,
+      "ParseErrorPct": 0.0,
+      "P95LagSeconds": 5.7,
+      "Health": "OK"
+    },
+    {
+      "SourceType": "windows_security",
+      "Events24h": 742,
+      "ParseErrors24h": 0,
+      "ParseErrorPct": 0.0,
+      "P95LagSeconds": 5.8,
+      "Health": "OK"
+    },
+    {
+      "SourceType": "nginx_access",
+      "Events24h": 2602,
+      "ParseErrors24h": 18,
+      "ParseErrorPct": 0.69,
+      "P95LagSeconds": 5.7,
+      "Health": "OK"
+    }
+  ],
+  "materialized_view_events": 5106,
+  "anomaly_series": 2,
+  "checks": {
+    "aucune ligne perdue (silver + rejets = bronze)": true,
+    "vue matérialisée cohérente avec silver": true,
+    "les 12 règles se déclenchent": true,
+    "précision >= 90 % par règle": true,
+    "chaque étape de la kill chain est détectée": true
+  },
+  "run_at_utc": "2026-12-24T23:06:00+00:00"
+}

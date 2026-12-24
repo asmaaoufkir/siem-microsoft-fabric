@@ -1,0 +1,158 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "8abfbe8e8b7c58a7aed9",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 1240,
+    "height": 190,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "SourceType"
+                }
+              },
+              "queryRef": "SourceHealth.SourceType",
+              "nativeQueryRef": "SourceType"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "Health"
+                }
+              },
+              "queryRef": "SourceHealth.Health",
+              "nativeQueryRef": "Health"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "LastEvent"
+                }
+              },
+              "queryRef": "SourceHealth.LastEvent",
+              "nativeQueryRef": "LastEvent"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "MinutesSilent"
+                }
+              },
+              "queryRef": "SourceHealth.MinutesSilent",
+              "nativeQueryRef": "MinutesSilent"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "Events24h"
+                }
+              },
+              "queryRef": "SourceHealth.Events24h",
+              "nativeQueryRef": "Events24h"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "P95LagSeconds"
+                }
+              },
+              "queryRef": "SourceHealth.P95LagSeconds",
+              "nativeQueryRef": "P95LagSeconds"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "ParseErrors24h"
+                }
+              },
+              "queryRef": "SourceHealth.ParseErrors24h",
+              "nativeQueryRef": "ParseErrors24h"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SourceHealth"
+                    }
+                  },
+                  "Property": "ParseErrorPct"
+                }
+              },
+              "queryRef": "SourceHealth.ParseErrorPct",
+              "nativeQueryRef": "ParseErrorPct"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Sources : fraîcheur, latence, parsing'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

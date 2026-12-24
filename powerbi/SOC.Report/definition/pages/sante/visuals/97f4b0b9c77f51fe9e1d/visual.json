@@ -1,0 +1,74 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "97f4b0b9c77f51fe9e1d",
+  "position": {
+    "x": 20,
+    "y": 230,
+    "z": 1,
+    "width": 300,
+    "height": 470,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DetectionQuality"
+                    }
+                  },
+                  "Property": "Précision des règles"
+                }
+              },
+              "queryRef": "DetectionQuality.Précision des règles",
+              "nativeQueryRef": "Précision des règles"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Alerts"
+                    }
+                  },
+                  "Property": "Techniques ATT&CK détectées"
+                }
+              },
+              "queryRef": "Alerts.Techniques ATT&CK détectées",
+              "nativeQueryRef": "Techniques ATT&CK détectées"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Qualité des détections'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

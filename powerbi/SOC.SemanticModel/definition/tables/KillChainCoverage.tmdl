@@ -1,0 +1,39 @@
+table KillChainCoverage
+
+	column Stage
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Stage
+
+	column Events
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Events
+
+	column TaggedAtIngest
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: TaggedAtIngest
+
+	column Covered
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Covered
+
+	column SignalsPct
+		dataType: double
+		summarizeBy: none
+		sourceColumn: SignalsPct
+
+	column WithRulesPct
+		dataType: double
+		summarizeBy: none
+		sourceColumn: WithRulesPct
+
+	partition KillChainCoverage = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "kill_chain_coverage()")
+				in
+				    Source

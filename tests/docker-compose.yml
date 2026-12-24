@@ -1,0 +1,11 @@
+# Émulateur Kusto officiel : pour tester le KQL sans capacité Fabric.
+# ACCEPT_EULA=Y : en le lançant, vous acceptez la licence Microsoft de l'émulateur.
+services:
+  kustainer:
+    image: mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+    container_name: siemfabric-kustainer
+    environment:
+      ACCEPT_EULA: "Y"
+    mem_limit: 4g
+    ports:
+      - "127.0.0.1:8089:8080"

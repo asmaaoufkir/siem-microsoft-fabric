@@ -1,0 +1,49 @@
+table SourceHealth
+
+	column SourceType
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SourceType
+
+	column LastEvent
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: LastEvent
+
+	column Events24h
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Events24h
+
+	column P95LagSeconds
+		dataType: double
+		summarizeBy: none
+		sourceColumn: P95LagSeconds
+
+	column ParseErrors24h
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ParseErrors24h
+
+	column MinutesSilent
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: MinutesSilent
+
+	column ParseErrorPct
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ParseErrorPct
+
+	column Health
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Health
+
+	partition SourceHealth = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "source_health()")
+				in
+				    Source

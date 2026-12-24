@@ -1,0 +1,44 @@
+table Rules
+
+	column RuleId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RuleId
+
+	column RuleName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RuleName
+
+	column Severity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column RiskScore
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: RiskScore
+
+	column TechniqueId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TechniqueId
+
+	column EntityType
+		dataType: string
+		summarizeBy: none
+		sourceColumn: EntityType
+
+	column SuppressionMinutes
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: SuppressionMinutes
+
+	partition Rules = m
+		mode: dual
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "DetectionRules")
+				in
+				    Source

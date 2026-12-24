@@ -1,0 +1,116 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "aa92590d8b5c58739573",
+  "position": {
+    "x": 20,
+    "y": 290,
+    "z": 1,
+    "width": 520,
+    "height": 410,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EntityRisk"
+                    }
+                  },
+                  "Property": "Entity"
+                }
+              },
+              "queryRef": "EntityRisk.Entity",
+              "nativeQueryRef": "Entity"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EntityRisk"
+                    }
+                  },
+                  "Property": "RiskIndex"
+                }
+              },
+              "queryRef": "EntityRisk.RiskIndex",
+              "nativeQueryRef": "RiskIndex"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EntityRisk"
+                    }
+                  },
+                  "Property": "RiskLevel"
+                }
+              },
+              "queryRef": "EntityRisk.RiskLevel",
+              "nativeQueryRef": "RiskLevel"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EntityRisk"
+                    }
+                  },
+                  "Property": "Rules"
+                }
+              },
+              "queryRef": "EntityRisk.Rules",
+              "nativeQueryRef": "Rules"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EntityRisk"
+                    }
+                  },
+                  "Property": "AssetRole"
+                }
+              },
+              "queryRef": "EntityRisk.AssetRole",
+              "nativeQueryRef": "AssetRole"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Entités les plus à risque (risk-based alerting)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

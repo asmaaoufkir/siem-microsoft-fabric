@@ -1,0 +1,34 @@
+// Médaillon dans l'Eventhouse : bronze (brut) -> silver (normalisé) -> gold (vues, alertes)
+
+.create-merge table bronze_raw (CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)
+
+.create-or-alter table bronze_raw ingestion json mapping "bronze_json" '[{"column":"CollectedAt","path":"$.CollectedAt"},{"column":"SourceType","path":"$.SourceType"},{"column":"Raw","path":"$.Raw"},{"column":"Labels","path":"$.Labels"}]'
+
+// Schéma normalisé : noms de champs ASIM (Microsoft Sentinel) + class_uid OCSF
+.create-merge table SecurityEvents (TimeGenerated:datetime, CollectedAt:datetime, EventId:string, SourceType:string, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string, TechniqueId:string, TacticName:string, SrcCountry:string, DstCountry:string, Labels:dynamic)
+
+// File des rejets (dead letter) : rien n'est perdu silencieusement
+.create-merge table parse_errors (CollectedAt:datetime, SourceType:string, Raw:string, ErrorType:string)
+
+.create-merge table Alerts (AlertId:string, AlertTime:datetime, RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, TacticName:string, Entity:string, EntityType:string, SrcIpAddr:string, DvcHostname:string, FirstSeen:datetime, LastSeen:datetime, EventCount:long, Evidence:dynamic, EventIds:dynamic)
+
+// Suivi analyste en ajout seul : le dernier état de chaque alerte fait foi
+.create-merge table AlertTriage (AlertId:string, UpdatedAt:datetime, Status:string, Analyst:string, Verdict:string, Comment:string)
+
+// Rétention et cache chaud par niveau (équivalent des phases ILM)
+.alter-merge table bronze_raw policy retention softdelete = 30d
+
+.alter-merge table SecurityEvents policy retention softdelete = 90d
+
+.alter-merge table Alerts policy retention softdelete = 365d
+
+.alter table bronze_raw policy caching hot = 3d
+
+// Un Eventhouse active le streaming par défaut. Or, en streaming, une update policy ne peut pas
+// consulter une autre table (ici MitreTechniques) : on passe bronze_raw en ingestion par lots,
+// avec un lot court (30 s) pour garder une latence de détection de l'ordre de la minute.
+.alter table bronze_raw policy streamingingestion disable
+
+.alter table bronze_raw policy ingestionbatching '{"MaximumBatchingTimeSpan": "00:00:30", "MaximumNumberOfItems": 500, "MaximumRawDataSizeMB": 1024}'
+
+.alter table SecurityEvents policy caching hot = 30d

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+# enregistrements d'écran : volumineux, et ils montrent tout le bureau
+videos/*.mkv
+videos/*.mp4
+.venv/

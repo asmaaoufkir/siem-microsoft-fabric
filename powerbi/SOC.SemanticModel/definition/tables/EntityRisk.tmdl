@@ -1,0 +1,44 @@
+table EntityRisk
+
+	column Entity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Entity
+
+	column RiskIndex
+		dataType: double
+		summarizeBy: none
+		sourceColumn: RiskIndex
+
+	column RiskLevel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RiskLevel
+
+	column Rules
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Rules
+
+	column Alerts
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Alerts
+
+	column Criticality
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Criticality
+
+	column AssetRole
+		dataType: string
+		summarizeBy: none
+		sourceColumn: AssetRole
+
+	partition EntityRisk = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "entity_risk(7d)")
+				in
+				    Source
