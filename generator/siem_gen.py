@@ -296,6 +296,8 @@ class Generator:
         aid = self._aid("dc")
         ip, replay = "2400:3200::" + format(self.r.randint(16, 4095), "x"), self._attacker("device_code_phishing")
         self.attackers[ip] = "device_code_phishing"
+        while replay.startswith(("218.92.", "222.186.")):      # rejeu depuis un autre pays que la première connexion
+            replay = self._attacker("device_code_phishing")
         user, session = "carlos.silva", self._aid("s")
         self.entra_signin(start, user, ip, "CN", "0", "Microsoft Office", "deviceCode", session,
                           _label(aid, "device_code_phishing", "02-initial-access", "T1528"))

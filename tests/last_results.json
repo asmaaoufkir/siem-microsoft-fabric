@@ -478,23 +478,23 @@
   ],
   "silent_sources": [
     {
-      "AlertTime": "2026-12-24T21:14:00Z",
+      "AlertTime": "2026-12-24T21:17:00Z",
       "Entity": "nginx_access",
       "Evidence": {
         "cause": "logs reçus mais illisibles : format changé ?",
         "silent_minutes": 11.0,
         "expected_events": 11.2,
-        "last_event_id": "890f23b1e753fbbf6fe1efde317e82aacda6577db62a97eb9bf8cb8b0e54766c"
+        "last_event_id": "6b9393bd25a031d859f93ca09aab8a929c57ebb2c568bcbebc30b98dfb715926"
       }
     },
     {
-      "AlertTime": "2026-12-24T12:44:00Z",
+      "AlertTime": "2026-12-24T13:02:00Z",
       "Entity": "windows_security",
       "Evidence": {
         "cause": "plus aucun log reçu",
-        "silent_minutes": 41.0,
-        "expected_events": 10.8,
-        "last_event_id": "eca3c1125fad025c9839f05b6406a44c795366025b85b2ca26daa593cfcf8546"
+        "silent_minutes": 56.0,
+        "expected_events": 13.0,
+        "last_event_id": "8709d58c7552508ff8d91a95c1648eb9ed72dedb3c0773a7ff04b8a4fcb8d6cb"
       }
     }
   ],
@@ -755,10 +755,10 @@
       "Closed": 4,
       "FalsePositives": 0,
       "MttdMin": 21.9,
-      "MttaMin": 11.3,
+      "MttaMin": 11.5,
       "AckTargetMin": 15,
-      "SlaPct": 75.0,
-      "MttrMin": 100.0
+      "SlaPct": 50.0,
+      "MttrMin": 67.3
     },
     {
       "Priority": "P2",
@@ -767,11 +767,11 @@
       "Acked": 13,
       "Closed": 13,
       "FalsePositives": 0,
-      "MttdMin": 16.1,
-      "MttaMin": 27.7,
+      "MttdMin": 17.0,
+      "MttaMin": 36.2,
       "AckTargetMin": 60,
       "SlaPct": 100.0,
-      "MttrMin": 115.2
+      "MttrMin": 116.7
     },
     {
       "Priority": "P3",
@@ -781,10 +781,10 @@
       "Closed": 27,
       "FalsePositives": 0,
       "MttdMin": 10.9,
-      "MttaMin": 159.4,
+      "MttaMin": 198.8,
       "AckTargetMin": 480,
       "SlaPct": 100.0,
-      "MttrMin": 237.1
+      "MttrMin": 265.4
     }
   ],
   "attack_graph": [
@@ -848,6 +848,6 @@
     "chaque étape de la kill chain est détectée": true,
     "chaque attaque injectée est détectée": true
   },
-  "run_at_utc": "2026-12-24T23:29:00+00:00",
-  "duration_s": 71
+  "run_at_utc": "2026-12-24T23:32:00+00:00",
+  "duration_s": 51
 }

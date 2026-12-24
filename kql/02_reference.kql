@@ -3,7 +3,7 @@
 // ATT&CK v20 (octobre 2026) : la tactique « Defense Evasion » n'existe plus ; elle est devenue
 // Stealth (TA0005) et Defense Impairment (TA0112). T1070.001 -> T1685.005 et T1562.001 -> T1685.
 // Les lignes AML.* viennent de MITRE ATLAS (attaques contre les systèmes d'IA).
-.set-or-replace MitreTechniques <| datatable(TechniqueId:string, TechniqueName:string, TacticId:string, TacticName:string, TacticOrder:int)
+.set-or-replace MitreTechniques with (extend_schema=true) <| datatable(TechniqueId:string, TechniqueName:string, TacticId:string, TacticName:string, TacticOrder:int)
 [
  "T1595.002","Vulnerability Scanning","TA0043","Reconnaissance",1,
  "T1190","Exploit Public-Facing Application","TA0001","Initial Access",2,
@@ -30,7 +30,7 @@
 ]
 
 // Inventaire des actifs : la criticité pondère le score de risque
-.set-or-replace Assets <| datatable(Hostname:string, AssetRole:string, Criticality:int, Owner:string)
+.set-or-replace Assets with (extend_schema=true) <| datatable(Hostname:string, AssetRole:string, Criticality:int, Owner:string)
 [
  "srv-ad-01","Contrôleur de domaine",5,"Infra",
  "srv-file-02","Serveur de fichiers",4,"Infra",
@@ -51,7 +51,7 @@
 .create-merge table Allowlist (RuleId:string, Entity:string, Reason:string, ExpiresAt:datetime)
 
 // Catalogue des détections (detection-as-code) : gravité, score, suppression des doublons et playbook
-.set-or-replace DetectionRules <| datatable(RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, EntityType:string, SuppressionMinutes:int, Playbook:string)
+.set-or-replace DetectionRules with (extend_schema=true) <| datatable(RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, EntityType:string, SuppressionMinutes:int, Playbook:string)
 [
  "R01","Force brute / password spray (20+ échecs)","Medium",40,"T1110","ip",60,"PB-01",
  "R02","Connexion réussie après une série d'échecs","High",70,"T1078","ip",120,"PB-01",
@@ -77,7 +77,7 @@
 ]
 
 // Délais visés par gravité (SOP) : prise en charge et résolution
-.set-or-replace SlaTargets <| datatable(Severity:string, Priority:string, AckMinutes:int, ResolveMinutes:int)
+.set-or-replace SlaTargets with (extend_schema=true) <| datatable(Severity:string, Priority:string, AckMinutes:int, ResolveMinutes:int)
 [
  "Critical","P1",15,240,
  "High","P2",60,480,
@@ -85,7 +85,7 @@
 ]
 
 // Simulation : quelles attaques injectées chaque règle doit attraper (mesure du rappel)
-.set-or-replace SimTargets <| datatable(RuleId:string, Scenario:string, Stage:string)
+.set-or-replace SimTargets with (extend_schema=true) <| datatable(RuleId:string, Scenario:string, Stage:string)
 [
  "R01","ssh_brute_force","03-credential-access",
  "R01","ssh_brute_force_late","03-credential-access",
