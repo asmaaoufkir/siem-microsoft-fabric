@@ -1,0 +1,64 @@
+table SocKpi
+
+	column Priority
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Priority
+
+	column Severity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column AlertCount
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: AlertCount
+
+	column Acked
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Acked
+
+	column Closed
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Closed
+
+	column FalsePositives
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: FalsePositives
+
+	column MttdMin
+		dataType: double
+		summarizeBy: none
+		sourceColumn: MttdMin
+
+	column MttaMin
+		dataType: double
+		summarizeBy: none
+		sourceColumn: MttaMin
+
+	column AckTargetMin
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: AckTargetMin
+
+	column SlaPct
+		dataType: double
+		summarizeBy: none
+		sourceColumn: SlaPct
+
+	column MttrMin
+		dataType: double
+		summarizeBy: none
+		sourceColumn: MttrMin
+
+	partition SocKpi = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "soc_metrics()")
+				in
+				    Source

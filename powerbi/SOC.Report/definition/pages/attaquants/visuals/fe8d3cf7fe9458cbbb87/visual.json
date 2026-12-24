@@ -1,0 +1,144 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "fe8d3cf7fe9458cbbb87",
+  "position": {
+    "x": 20,
+    "y": 370,
+    "z": 1,
+    "width": 1240,
+    "height": 330,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Start"
+                }
+              },
+              "queryRef": "AttackReplay.Start",
+              "nativeQueryRef": "Start"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Scenario"
+                }
+              },
+              "queryRef": "AttackReplay.Scenario",
+              "nativeQueryRef": "Scenario"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Stages"
+                }
+              },
+              "queryRef": "AttackReplay.Stages",
+              "nativeQueryRef": "Stages"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Events"
+                }
+              },
+              "queryRef": "AttackReplay.Events",
+              "nativeQueryRef": "Events"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Verdict"
+                }
+              },
+              "queryRef": "AttackReplay.Verdict",
+              "nativeQueryRef": "Verdict"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "DetectedAfterMin"
+                }
+              },
+              "queryRef": "AttackReplay.DetectedAfterMin",
+              "nativeQueryRef": "DetectedAfterMin"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AttackReplay"
+                    }
+                  },
+                  "Property": "Rules"
+                }
+              },
+              "queryRef": "AttackReplay.Rules",
+              "nativeQueryRef": "Rules"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Rejeu des attaques simulées : détectées, et en combien de temps'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

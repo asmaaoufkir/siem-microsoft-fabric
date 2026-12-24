@@ -22,10 +22,16 @@
     | project SrcIpAddr = DvcIpAddr, Host = DvcHostname
 }
 
-// Pays déjà vus pour chaque compte (14 jours avant la fenêtre)
+// Pays déjà vus pour chaque compte (14 jours avant la fenêtre).
+// Référence empoisonnée : la première connexion réussie de l'attaquant ne doit pas rendre son pays « habituel ».
+// Les IP déjà en alerte sont donc exclues, sauf si l'analyste a conclu à un faux positif (vrai voyage).
+// Seulement les règles où l'IP est celle de l'ATTAQUANT : R17 (injection de prompt) porte l'adresse habituelle
+// d'un employé ; l'exclure effacerait son historique et rendrait R12 aveugle pour lui.
 .create-or-alter function with (folder='detections') known_countries(s:datetime, e:datetime) {
+    let cleared = AlertTriage | summarize arg_max(UpdatedAt, Verdict) by AlertId | where Verdict == "FalsePositive" | project AlertId;
+    let suspicious = Alerts | where AlertTime between (e - 14d .. e) and isnotempty(SrcIpAddr) and RuleId in ("R01", "R02", "R10", "R11", "R12", "R13", "R14") | join kind=leftanti cleared on AlertId | distinct SrcIpAddr;
     SecurityEvents
-    | where TimeGenerated between (e - 14d .. s) and EventResult == "Success" and isnotempty(SrcCountry)
+    | where TimeGenerated between (e - 14d .. s) and EventResult == "Success" and isnotempty(SrcCountry) and SrcIpAddr !in (suspicious)
     | summarize countries = make_set(SrcCountry) by TargetUsername
 }
 

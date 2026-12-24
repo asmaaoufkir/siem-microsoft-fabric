@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "0863eb7554bc59b980ee",
+  "position": {
+    "x": 650,
+    "y": 170,
+    "z": 2,
+    "width": 610,
+    "height": 260,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Hour"
+                }
+              },
+              "queryRef": "AiAgents.Hour",
+              "nativeQueryRef": "Hour"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Agent"
+                }
+              },
+              "queryRef": "AiAgents.Agent",
+              "nativeQueryRef": "Agent"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Mo sortis par les agents"
+                }
+              },
+              "queryRef": "AiAgents.Mo sortis par les agents",
+              "nativeQueryRef": "Mo sortis par les agents"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Données sorties par agent IA (Mo)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

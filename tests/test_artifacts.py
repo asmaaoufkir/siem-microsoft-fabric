@@ -11,9 +11,11 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import sys
 import types
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,20 +25,32 @@ from kql_client import Kusto          # noqa: E402
 import build_powerbi                  # noqa: E402
 import build_dashboard                # noqa: E402
 
-URI = "http://127.0.0.1:8089"
+URI, DB = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089"), os.environ.get("KUSTO_DB", "soc")
 KUSTO_TYPES = {"string": {"String"}, "int64": {"Int32", "Int64"}, "double": {"Double"}, "dateTime": {"DateTime"}}
 
 
 def check_queries(k: Kusto) -> int:
     errors = 0
-    for _, title, *_rest, text, _opt in build_dashboard.TILES:
+    entity = k.query(build_dashboard.ENTITIES)[0]["Entity"]
+    params = f'let _startTime = ago(24h);\nlet _endTime = now();\nlet _entite = "{entity}";\n'
+
+    def tile(t):
         try:
-            n = len(k.query("let _startTime = ago(24h);\nlet _endTime = now();\n" + text))
-            print(f"  tuile  {title:<45} {n} lignes")
-            errors += n == 0
+            return t, len(k.query(params + t[7])), ""
         except RuntimeError as e:
-            errors += 1
-            print(f"  ERREUR tuile {title}: {e}")
+            return t, 0, str(e)
+    with ThreadPoolExecutor(4) as pool:
+        for t, n, error in pool.map(tile, build_dashboard.KQL_TILES):
+            print(f"  {'OK    ' if n else 'ERREUR'} {t[0]:<9} {t[1][:58]:<60} {n:>4} lignes {error[:300]}")
+            errors += n == 0
+    grid = {}
+    for page, title, kind, x, y, w, h, *_ in build_dashboard.TILES:      # aucune tuile ne doit en recouvrir une autre
+        for cell in ((page, i, j) for i in range(x, x + w) for j in range(y, y + h)):
+            if cell in grid or x + w > 24:
+                errors += 1
+                print(f"  ERREUR disposition : {title} recouvre {grid.get(cell)}")
+                break
+            grid[cell] = title
     for table, (kql, _, columns) in build_powerbi.TABLES.items():
         schema = {c["ColumnName"]: c["DataType"].split(".")[-1] for c in k.query(f"{kql} | getschema")}
         bad = [f"{n}:{t}!={schema.get(n)}" for n, t in columns if schema.get(n) not in KUSTO_TYPES[t]]
@@ -104,7 +118,7 @@ def run_notebook() -> int:
 
 if __name__ == "__main__":
     print("Requêtes des tableaux de bord")
-    errors = check_queries(Kusto(URI, "soc_test"))
+    errors = check_queries(Kusto(URI, DB))
     print("Notebook de déploiement (API Fabric simulée)")
     errors += run_notebook()
     print("RÉSULTAT :", "OK" if not errors else f"{errors} erreur(s)")

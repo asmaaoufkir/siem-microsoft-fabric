@@ -35,6 +35,11 @@ table Rules
 		summarizeBy: none
 		sourceColumn: SuppressionMinutes
 
+	column Playbook
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Playbook
+
 	partition Rules = m
 		mode: dual
 		source =

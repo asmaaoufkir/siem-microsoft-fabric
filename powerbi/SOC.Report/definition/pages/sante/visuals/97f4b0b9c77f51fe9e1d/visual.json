@@ -34,6 +34,20 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
+                      "Entity": "DetectionRecall"
+                    }
+                  },
+                  "Property": "Rappel des règles"
+                }
+              },
+              "queryRef": "DetectionRecall.Rappel des règles",
+              "nativeQueryRef": "Rappel des règles"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
                       "Entity": "Alerts"
                     }
                   },

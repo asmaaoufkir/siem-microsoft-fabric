@@ -44,6 +44,32 @@
     | project Hour, EventDate, SourceType, EventCategory, EventResult, SrcCountry, TechniqueId, Events
 }
 
+// Agrégats pour Power BI : identité cloud et agents IA
+.create-or-alter function with (folder='gold') identity_hourly() {
+    SecurityEvents
+    | where SourceType == "entra_id"
+    | summarize SignIns = dcount(EventId) by Hour = bin(TimeGenerated, 1h), SrcCountry = iff(isempty(SrcCountry), "inconnu", SrcCountry), AppName,
+        Outcome = case(EventType == "OAuthConsent", "Consentement OAuth", ResultCode == "0", "Réussie", ResultCode == "500121", "MFA refusé", "Mot de passe faux")
+    | extend EventDate = startofday(Hour)
+}
+
+.create-or-alter function with (folder='gold') ai_hourly() {
+    SecurityEvents
+    | where SourceType == "ai_gateway"
+    | invoke dedup()
+    | summarize Calls = count(), Blocked = countif(EventResult == "Failure"), OutMB = round(sum(SrcBytes) / 1048576.0, 2) by Hour = bin(TimeGenerated, 1h), Agent = AppName
+    | extend EventDate = startofday(Hour)
+}
+
+// Partage hors du SOC (RGPD) : comptes remplacés par une empreinte stable, dernier octet des IP effacé.
+// Le même compte garde la même empreinte : on peut compter et corréler sans savoir qui c'est.
+.create-or-alter function with (folder='gold') events_pseudonymized() {
+    let mask = (u:string) { iff(isempty(u), "", strcat("u-", substring(hash_sha256(strcat("soc-fabric|", tolower(u))), 0, 10))) };
+    SecurityEvents
+    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, TechniqueId, TacticName, SrcCountry, DstCountry, DvcHostname,
+        Account = mask(TargetUsername), SrcNetwork = coalesce(format_ipv4_mask(SrcIpAddr, 24), iff(SrcIpAddr has ":", "ipv6", ""))
+}
+
 // Pilotage du SOC : délais de détection, de prise en charge et de résolution, comparés aux objectifs
 .create-or-alter function with (folder='gold') soc_metrics() {
     let steps = AlertTriage | summarize AckAt = minif(UpdatedAt, Status == "InProgress"), ClosedAt = maxif(UpdatedAt, Status == "Closed"), arg_max(UpdatedAt, Verdict) by AlertId;

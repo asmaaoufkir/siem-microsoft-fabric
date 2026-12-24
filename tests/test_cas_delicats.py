@@ -182,6 +182,37 @@ def source_muette(k):
     assert rules(k) == [], rules(k)
 
 
+@case("Référence empoisonnée : le pays de l'attaquant ne devient pas « habituel », sauf faux positif confirmé")
+def reference_empoisonnee(k):
+    g = Generator(15)
+    base_history(g)
+    g.entra_signin(NOW - 26 * HOUR, "carlos.silva", "45.155.205.9", "RU")
+    k.ingest_bronze(g.rows())
+    k.run_detections(NOW - 25.9 * HOUR)
+    g = Generator(16)
+    g.entra_signin(NOW - 5 * MIN, "carlos.silva", "45.155.205.77", "RU")      # nouvelle IP, même pays
+    k.ingest_bronze(g.rows())
+    k.run_detections(NOW)
+    assert rules(k).count("R12") == 2, rules(k)
+    k.mgmt('.set-or-append AlertTriage <| Alerts | project AlertId, UpdatedAt = now(), Status = "Closed", Analyst = "a", Verdict = "FalsePositive", Comment = "voyage"')
+    left = count(k, f"det_R12(datetime({NOW - HOUR:%Y-%m-%dT%H:%M:%SZ}), datetime({NOW:%Y-%m-%dT%H:%M:%SZ}))")
+    assert left == 0, left
+
+
+@case("Employé signalé pour injection de prompt, puis mot de passe volé : la seconde attaque reste visible")
+def alerte_sur_employe_puis_vol(k):
+    g = Generator(17)
+    base_history(g, "yuki.tanaka", "FR")
+    g.prompt_injection(NOW - 3 * HOUR)
+    k.ingest_bronze(g.rows())
+    k.run_detections(NOW - 2.8 * HOUR)
+    g = Generator(18)
+    g.ssh(NOW - 5 * MIN, "175.45.176.77", "yuki.tanaka", True, "bastion-01")
+    k.ingest_bronze(g.rows())
+    k.run_detections(NOW)
+    assert {"R12", "R17"} <= set(rules(k)), rules(k)
+
+
 @case("Exception datée : elle fait taire l'alerte, puis expire toute seule")
 def exception_expiree(k):
     g = Generator(13)

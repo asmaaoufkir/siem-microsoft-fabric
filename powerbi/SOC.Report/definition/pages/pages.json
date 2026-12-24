@@ -4,6 +4,9 @@
     "posture",
     "incidents",
     "mitre",
+    "attaquants",
+    "identite",
+    "pilotage",
     "sante"
   ],
   "activePageName": "posture"

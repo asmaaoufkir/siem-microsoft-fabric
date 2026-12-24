@@ -17,11 +17,11 @@
         "width": 4,
         "height": 3
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
         "queryId": "469aa723-cfc1-569b-b966-348c6ae45434"
-      },
-      "visualOptions": {}
+      }
     },
     {
       "id": "fec6c651-fa79-560f-b268-3977878a6213",
@@ -34,11 +34,11 @@
         "width": 4,
         "height": 3
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
         "queryId": "564064f7-120e-5eb0-b8be-3d967ef55d85"
-      },
-      "visualOptions": {}
+      }
     },
     {
       "id": "1d314955-0fac-5538-a421-ce6b1f2a51de",
@@ -51,11 +51,11 @@
         "width": 4,
         "height": 3
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
         "queryId": "67078749-1490-5d15-8611-a21b358b2348"
-      },
-      "visualOptions": {}
+      }
     },
     {
       "id": "7a615375-28a3-54a8-9e9e-299e7278d31c",
@@ -68,16 +68,16 @@
         "width": 4,
         "height": 3
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
         "queryId": "ac215c39-e5fd-593e-bf26-8aa1366667db"
-      },
-      "visualOptions": {}
+      }
     },
     {
       "id": "975d2064-9f1a-5b20-9212-54c116945d7f",
       "title": "Événements par source",
-      "visualType": "line",
+      "visualType": "stackedarea",
       "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
       "layout": {
         "x": 0,
@@ -85,11 +85,11 @@
         "width": 16,
         "height": 6
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
         "queryId": "7c5c47da-b0fa-5cf7-9186-8588473f975e"
-      },
-      "visualOptions": {}
+      }
     },
     {
       "id": "1e75db02-2641-566c-a320-fde05184fa71",
@@ -102,14 +102,19 @@
         "width": 8,
         "height": 9
       },
-      "queryRef": {
-        "kind": "query",
-        "queryId": "31e5981d-b148-55f8-8a93-7d018367c969"
-      },
       "visualOptions": {
         "map__type": "bubble",
         "map__latitudeColumn": "Latitude",
-        "map__longitudeColumn": "Longitude"
+        "map__longitudeColumn": "Longitude",
+        "map__labelColumn": "SrcIpAddr",
+        "map__sizeColumn": "Signals",
+        "map__sizeDisabled": false,
+        "map__geoType": "numeric",
+        "map__geoPointColumn": null
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "31e5981d-b148-55f8-8a93-7d018367c969"
       }
     },
     {
@@ -120,136 +125,807 @@
       "layout": {
         "x": 0,
         "y": 9,
-        "width": 24,
-        "height": 8
+        "width": 16,
+        "height": 9
+      },
+      "visualOptions": {
+        "colorRulesDisabled": false,
+        "colorRules": [
+          {
+            "id": "2a80c4bf-c201-518f-a79c-0a15087c3e38",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "RiskScore",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "RiskScore",
+                "values": [
+                  "69"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "red",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          }
+        ]
       },
       "queryRef": {
         "kind": "query",
         "queryId": "bb486147-2212-534a-9b53-a28c26c5b3e9"
-      },
-      "visualOptions": {}
+      }
     },
     {
-      "id": "0baf517a-7c83-5d44-9fe4-b0e33b7787f4",
-      "title": "Anomalies d'échecs d'authentification",
-      "visualType": "line",
-      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "id": "841fc082-25a4-5bb4-a302-fc63ef536f8f",
+      "title": "Alertes par gravité",
+      "visualType": "pie",
+      "pageId": "161c9604-0564-5c26-9fe1-462ae1915343",
+      "layout": {
+        "x": 16,
+        "y": 9,
+        "width": 8,
+        "height": 9
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "a5f0cd2f-e9c4-5936-98cf-3377f08f5f10"
+      }
+    },
+    {
+      "id": "65973078-963c-5d31-a3ce-98a3380cfbb0",
+      "title": "Tactiques ATT&CK dans le temps (une intrusion allume une colonne)",
+      "visualType": "heatmap",
+      "pageId": "1f4dc24e-12dc-5a3f-a800-089d8d811ae4",
       "layout": {
         "x": 0,
         "y": 0,
         "width": 24,
-        "height": 7
+        "height": 8
+      },
+      "visualOptions": {
+        "xColumn": "Heure",
+        "yColumn": "Tactic",
+        "xColumnTitle": "",
+        "yColumnTitle": "",
+        "heatMap__dataColumn": "Signals",
+        "heatMap__colorPaletteKey": "red"
       },
       "queryRef": {
         "kind": "query",
-        "queryId": "c3224960-aea4-5042-999a-d9d3a7c0c5e9"
-      },
-      "visualOptions": {}
+        "queryId": "1c77d4a9-ed8e-5487-b631-9c244e9bfe25"
+      }
     },
     {
-      "id": "fb5cbf2d-4647-5103-af18-84eff829949e",
+      "id": "93a3a208-d605-5c0c-a407-891ae0140fff",
+      "title": "Chemin d'attaque par poste (minutes après le premier signal)",
+      "visualType": "table",
+      "pageId": "1f4dc24e-12dc-5a3f-a800-089d8d811ae4",
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "width": 24,
+        "height": 5
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "f1b179ba-472d-5ef7-b274-2739984d6562"
+      }
+    },
+    {
+      "id": "205e9909-a1ba-52c0-b5c1-53706826a038",
+      "title": "Graphe d'attaque : de l'IP externe à la cible",
+      "visualType": "table",
+      "pageId": "1f4dc24e-12dc-5a3f-a800-089d8d811ae4",
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "width": 12,
+        "height": 8
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "0a1d7ab8-8bd1-526f-ad3d-ee1882800537"
+      }
+    },
+    {
+      "id": "4c26b65b-07a9-52c1-b621-42c1d7804a42",
       "title": "Incidents corrélés",
       "visualType": "table",
-      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
-      "layout": {
-        "x": 0,
-        "y": 7,
-        "width": 24,
-        "height": 7
-      },
-      "queryRef": {
-        "kind": "query",
-        "queryId": "5c79824c-c92d-5855-b6fb-9c29599123eb"
-      },
-      "visualOptions": {}
-    },
-    {
-      "id": "48ec358b-3182-56a9-9980-ab5fa8de48cb",
-      "title": "Entités à risque",
-      "visualType": "table",
-      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
-      "layout": {
-        "x": 0,
-        "y": 14,
-        "width": 12,
-        "height": 7
-      },
-      "queryRef": {
-        "kind": "query",
-        "queryId": "23ffeac7-297d-5e3c-970a-ff19d1adc92a"
-      },
-      "visualOptions": {}
-    },
-    {
-      "id": "3be6217f-26d2-5397-850b-d161acbee225",
-      "title": "Chronologie du poste le plus à risque",
-      "visualType": "table",
-      "pageId": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
+      "pageId": "1f4dc24e-12dc-5a3f-a800-089d8d811ae4",
       "layout": {
         "x": 12,
-        "y": 14,
+        "y": 13,
         "width": 12,
-        "height": 7
+        "height": 8
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "dd8de432-33e5-5fd2-be12-653ffdfd051b"
+      }
+    },
+    {
+      "id": "ef66f1e8-a309-513d-8cd0-25d728000124",
+      "title": "Attaquants externes classés par risque",
+      "visualType": "table",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 14,
+        "height": 8
+      },
+      "visualOptions": {
+        "colorRulesDisabled": false,
+        "colorRules": [
+          {
+            "id": "1ed6652a-b9e3-59a1-87da-65faee2dddcb",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "Risk",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "Risk",
+                "values": [
+                  "69"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "red",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          }
+        ]
       },
       "queryRef": {
         "kind": "query",
-        "queryId": "c878fcd5-b204-5a08-85a7-c6e6558a0964"
-      },
-      "visualOptions": {}
+        "queryId": "2504645d-3861-5879-9a15-b6a5bb2301aa"
+      }
     },
     {
-      "id": "b7543c66-5a71-53fd-bb2c-33dcf8a4045a",
+      "id": "e13b43cd-48a7-5f10-b4a4-c1ce470c9ab1",
+      "title": "Connexions : qui insiste, qui est entré ?",
+      "visualType": "table",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 14,
+        "y": 0,
+        "width": 10,
+        "height": 8
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "1de9c5bf-e993-53de-a804-cdfffee2105b"
+      }
+    },
+    {
+      "id": "84ac4ce6-67d9-50e1-a5ff-0c0223fbe1bf",
+      "title": "Sessions régulières vers Internet (C2)",
+      "visualType": "table",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "width": 14,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "dd21cabb-5318-5f3b-a317-16e08a381ed2"
+      }
+    },
+    {
+      "id": "0b6fa363-e55d-5887-ab24-0d2c48b2b9e3",
+      "title": "Volume sorti par pays (Mo)",
+      "visualType": "bar",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 14,
+        "y": 8,
+        "width": 10,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "9f83b8c1-3c91-5bc2-bffb-6243fcd24cdc"
+      }
+    },
+    {
+      "id": "955d18e5-f5fd-595e-a3bd-3dcf04298ffe",
+      "title": "Attaques web par type",
+      "visualType": "bar",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 0,
+        "y": 14,
+        "width": 8,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "b462fb2b-e612-5b86-83ab-0140fa5581e5"
+      }
+    },
+    {
+      "id": "e795281e-851c-5a1f-a3b3-7944f26fd9cf",
+      "title": "Échecs de connexion : mesurés et attendus",
+      "visualType": "line",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 8,
+        "y": 14,
+        "width": 16,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "b90eab93-7423-5f6b-9840-a01aa8b248b1"
+      }
+    },
+    {
+      "id": "dd25a558-47fc-5cb3-b5de-d14fca7b22fc",
+      "title": "Entités à risque",
+      "visualType": "table",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 0,
+        "y": 20,
+        "width": 10,
+        "height": 8
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "2ea51f5b-c5c4-5654-b940-077ccb99ffde"
+      }
+    },
+    {
+      "id": "e12152c0-55db-5256-a783-7a5d3e7c55fd",
+      "title": "Chronologie de l'entité choisie",
+      "visualType": "table",
+      "pageId": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "layout": {
+        "x": 10,
+        "y": 20,
+        "width": 14,
+        "height": 8
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "d7a937af-c3d4-59d0-a2de-d7457b4f45d5"
+      }
+    },
+    {
+      "id": "000516bd-ce1a-57d1-8f51-5c923084c9ad",
+      "title": "Demandes MFA refusées",
+      "visualType": "card",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "0aa63964-b2cf-55c8-bebe-e74748685daf"
+      }
+    },
+    {
+      "id": "1901d0aa-5209-5396-a216-accaa9d9999b",
+      "title": "Connexions par code d'appareil",
+      "visualType": "card",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "cf17ce5f-3cb9-5aca-91fe-955b1c4b1217"
+      }
+    },
+    {
+      "id": "f158e65e-21da-5cb9-9e3e-52b2c6ce814c",
+      "title": "Injections de prompt bloquées",
+      "visualType": "card",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 12,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "71fe8004-8d87-5aff-a8e2-ab4cd2712b41"
+      }
+    },
+    {
+      "id": "8249126c-bcc5-5c1c-9366-30133ecf4b7c",
+      "title": "Mo sortis par les agents IA",
+      "visualType": "card",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 18,
+        "y": 0,
+        "width": 6,
+        "height": 3
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "9984b29d-bdb6-55ef-a069-45c41c7af8b6"
+      }
+    },
+    {
+      "id": "e90b163b-9594-559b-b84e-4a1d0660a405",
+      "title": "Connexions cloud par résultat",
+      "visualType": "line",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 0,
+        "y": 3,
+        "width": 12,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "7b00ea3c-94ee-5b64-aab8-3c16dd4589ae"
+      }
+    },
+    {
+      "id": "a7d21fe0-b0e5-542e-b586-5ec33da001bd",
+      "title": "Données sorties par agent IA (Mo)",
+      "visualType": "line",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 12,
+        "y": 3,
+        "width": 12,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "207118e1-38c3-5e9a-ac76-19f07d580456"
+      }
+    },
+    {
+      "id": "e21fcb3f-b408-5f93-ab39-30cfda03d180",
+      "title": "Sessions cloud vues depuis plusieurs pays",
+      "visualType": "table",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 0,
+        "y": 10,
+        "width": 12,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "1dc6762f-2453-5991-95af-312ad2fad563"
+      }
+    },
+    {
+      "id": "24a2f039-86e1-5ad0-a863-ab583ed183fb",
+      "title": "Consentements OAuth",
+      "visualType": "table",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 12,
+        "y": 10,
+        "width": 12,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "dd44f64a-195e-5cb1-a2dc-18073c99de8e"
+      }
+    },
+    {
+      "id": "b1d4b36f-7cfd-5c25-b581-8e68883cdf9b",
+      "title": "Alertes identité et IA",
+      "visualType": "table",
+      "pageId": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "layout": {
+        "x": 0,
+        "y": 16,
+        "width": 24,
+        "height": 6
+      },
+      "visualOptions": {
+        "colorRulesDisabled": false,
+        "colorRules": [
+          {
+            "id": "2a80c4bf-c201-518f-a79c-0a15087c3e38",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "RiskScore",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "RiskScore",
+                "values": [
+                  "69"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "red",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          }
+        ]
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "21647e80-b766-5e6d-aff5-3567ce66421e"
+      }
+    },
+    {
+      "id": "69ff9124-a6e6-54d9-8b12-7f09e779e147",
       "title": "Santé des sources",
       "visualType": "table",
-      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
       "layout": {
         "x": 0,
         "y": 0,
         "width": 24,
         "height": 6
       },
+      "visualOptions": {
+        "colorRulesDisabled": false,
+        "colorRules": [
+          {
+            "id": "a68ed635-edd2-59c7-86e6-c25b44ea6eb1",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "MinutesSilent",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "MinutesSilent",
+                "values": [
+                  "15"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "red",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          },
+          {
+            "id": "0f2fd4ff-2ec4-56a9-8084-e84123e95b8f",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "ParseErrorPct",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "ParseErrorPct",
+                "values": [
+                  "1"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "yellow",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          }
+        ]
+      },
       "queryRef": {
         "kind": "query",
-        "queryId": "9c57d26b-3dbf-55d2-b20f-c9107ff55c64"
-      },
-      "visualOptions": {}
+        "queryId": "6e2ae1d5-9d39-51d5-b892-d29dbe944762"
+      }
     },
     {
-      "id": "6cc87e4a-f80d-596a-95ef-be4b28bbd53a",
-      "title": "Rejets de parsing",
-      "visualType": "line",
-      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "id": "d991273a-c40c-52be-8b07-cd0047211645",
+      "title": "Arrivée des logs par source (un trou = une source muette)",
+      "visualType": "heatmap",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
       "layout": {
         "x": 0,
         "y": 6,
-        "width": 12,
+        "width": 14,
         "height": 7
+      },
+      "visualOptions": {
+        "xColumn": "Heure",
+        "yColumn": "SourceType",
+        "xColumnTitle": "",
+        "yColumnTitle": "",
+        "heatMap__dataColumn": "Events",
+        "heatMap__colorPaletteKey": "blue"
       },
       "queryRef": {
         "kind": "query",
-        "queryId": "5802447e-af07-591f-85af-97763f3bd008"
-      },
-      "visualOptions": {}
+        "queryId": "10ac4e48-824a-56ba-8f30-ed325286be63"
+      }
     },
     {
-      "id": "16bf177d-6976-531b-a5cd-b7cd7c65584b",
-      "title": "Précision des règles",
+      "id": "9fa7da15-a111-5dbb-81ac-ec70c9903f66",
+      "title": "Retard de collecte (secondes)",
+      "visualType": "line",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 14,
+        "y": 6,
+        "width": 10,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "c72f200c-0dc8-5306-ba8e-cd42d2b56f4c"
+      }
+    },
+    {
+      "id": "1c53bd8f-cc29-599f-aabd-9381bc97e315",
+      "title": "Rejets de parsing par motif",
       "visualType": "table",
-      "pageId": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 0,
+        "y": 13,
+        "width": 14,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "8d99d8d5-9357-509c-a965-994959115eef"
+      }
+    },
+    {
+      "id": "19d90c31-1000-5138-a42b-d994d3bc8f34",
+      "title": "Champs remplis par source (%)",
+      "visualType": "table",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 14,
+        "y": 13,
+        "width": 10,
+        "height": 6
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "6b32554b-3500-591e-8548-d9c1650d4f3d"
+      }
+    },
+    {
+      "id": "dabaf5c3-2702-511d-9655-cf92fbfe976f",
+      "title": "Qualité par règle (vérité terrain simulée)",
+      "visualType": "table",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 0,
+        "y": 19,
+        "width": 12,
+        "height": 9
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "ddde2dc7-61bc-5dbf-b53e-7b80b6242db6"
+      }
+    },
+    {
+      "id": "c1044f91-2a01-57e4-a3bf-6a9e243bc77d",
+      "title": "Rejeu des attaques simulées",
+      "visualType": "table",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
       "layout": {
         "x": 12,
-        "y": 6,
+        "y": 19,
+        "width": 12,
+        "height": 9
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "6f6b885a-9633-501d-a8ff-117a20d578ec"
+      }
+    },
+    {
+      "id": "239bc8b5-a5ef-5fe9-bdf0-af82b1615d0a",
+      "title": "",
+      "visualType": "markdownCard",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 24,
+        "height": 2
+      },
+      "visualOptions": {},
+      "markdownText": "**Prise en charge simulée.** Les statuts, analystes et délais de traitement viennent de `simulate_triage()` : ils montrent les indicateurs, pas le travail d'une vraie équipe. Les délais de **détection** sont mesurés."
+    },
+    {
+      "id": "665d3eda-3adb-56ba-80ee-f1510c811658",
+      "title": "Objectifs de service par priorité (minutes)",
+      "visualType": "table",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "width": 24,
+        "height": 5
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "a11d0bd5-eaf4-5f71-8b9c-bfffc1d8b566"
+      }
+    },
+    {
+      "id": "ef1b75cd-8925-5e70-bdc2-26f5f09fdb6d",
+      "title": "Alertes par heure et par gravité",
+      "visualType": "stackedarea",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 0,
+        "y": 7,
         "width": 12,
         "height": 7
       },
+      "visualOptions": {},
       "queryRef": {
         "kind": "query",
-        "queryId": "440cd5ee-1d3c-5d93-a55f-4d58daafbabf"
+        "queryId": "b079798a-2a70-5f34-94bf-49709d51c793"
+      }
+    },
+    {
+      "id": "fdf986a6-1453-59e8-904c-f5e7f6ef5bc9",
+      "title": "Délai de détection moyen par règle (min)",
+      "visualType": "bar",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 12,
+        "y": 7,
+        "width": 12,
+        "height": 7
       },
-      "visualOptions": {}
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "4c8885de-526b-53d4-9c87-4a27df09e817"
+      }
+    },
+    {
+      "id": "6d090ee4-d2d4-5df7-b148-9d6c2fd0f94d",
+      "title": "Alertes par analyste",
+      "visualType": "bar",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 0,
+        "y": 14,
+        "width": 8,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "f361f743-7e4b-57f4-bc8a-895144457e28"
+      }
+    },
+    {
+      "id": "2b6a2c27-1c4f-5b10-91ea-c5147b774cb0",
+      "title": "Verdicts",
+      "visualType": "pie",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 8,
+        "y": 14,
+        "width": 6,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "8f682b52-a7ba-5c3e-be3e-36f236a9266e"
+      }
+    },
+    {
+      "id": "9e90757e-a933-55e3-8a44-0f670ea174f0",
+      "title": "Alertes à traiter, les plus risquées d'abord",
+      "visualType": "table",
+      "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "layout": {
+        "x": 14,
+        "y": 14,
+        "width": 10,
+        "height": 7
+      },
+      "visualOptions": {
+        "colorRulesDisabled": false,
+        "colorRules": [
+          {
+            "id": "2a80c4bf-c201-518f-a79c-0a15087c3e38",
+            "ruleType": "colorByCondition",
+            "applyToColumn": "RiskScore",
+            "hideText": false,
+            "applyTo": "cells",
+            "conditions": [
+              {
+                "operator": ">",
+                "column": "RiskScore",
+                "values": [
+                  "69"
+                ]
+              }
+            ],
+            "chainingOperator": "and",
+            "colorStyle": "bold",
+            "color": "red",
+            "tag": "",
+            "icon": null,
+            "ruleName": "",
+            "visualType": "table"
+          }
+        ]
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "31ae6e03-9d86-53c7-a30e-60e844350c03"
+      }
     }
   ],
   "queries": [
+    {
+      "id": "69a1de35-f562-55eb-baf2-29ed73e64555",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "entity_risk(7d) | top 30 by RiskIndex desc | project Entity",
+      "usedVariables": []
+    },
     {
       "id": "469aa723-cfc1-569b-b966-348c6ae45434",
       "dataSource": {
@@ -292,7 +968,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where isnotempty(TechniqueId) and isnotempty(SrcCountry) | summarize dcount(SrcIpAddr)",
+      "text": "attackers(_startTime, _endTime) | count",
       "usedVariables": [
         "_startTime",
         "_endTime"
@@ -328,32 +1004,140 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | project AlertTime, Severity, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50",
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | project AlertTime, Severity, RiskScore, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50",
       "usedVariables": [
         "_startTime",
         "_endTime"
       ]
     },
     {
-      "id": "c3224960-aea4-5042-999a-d9d3a7c0c5e9",
+      "id": "a5f0cd2f-e9c4-5936-98cf-3377f08f5f10",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "auth_failure_anomalies(1d)\n| mv-expand TimeGenerated to typeof(datetime), Failures to typeof(long), Baseline to typeof(real)\n| summarize Failures = sum(Failures), Baseline = sum(Baseline) by TimeGenerated",
-      "usedVariables": []
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by Severity",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
     },
     {
-      "id": "5c79824c-c92d-5855-b6fb-9c29599123eb",
+      "id": "1c77d4a9-ed8e-5487-b631-9c244e9bfe25",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "incidents() | order by LastSeen desc",
+      "text": "tactic_timeline(_startTime, _endTime, 30m) | order by Slot asc | project Heure = Slot, Tactic, Signals",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "f1b179ba-472d-5ef7-b274-2739984d6562",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "attack_paths(_startTime, _endTime) | order by Tactics desc | project DvcHostname, Tactics, Events, SpanMin, Path",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "0a1d7ab8-8bd1-526f-ad3d-ee1882800537",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "attack_graph(_startTime, _endTime) | order by Host asc, MinutesAfterEntry asc | project Attacker, Host, Step, Target, MinutesAfterEntry",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "dd8de432-33e5-5fd2-be12-653ffdfd051b",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "incidents() | order by LastSeen desc | project LastSeen, IncidentEntity, Severity, AlertCount, Tactics, Rules, AssetRole",
       "usedVariables": []
     },
     {
-      "id": "23ffeac7-297d-5e3c-970a-ff19d1adc92a",
+      "id": "2504645d-3861-5879-9a15-b6a5bb2301aa",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "attackers(_startTime, _endTime) | top 25 by Risk desc | project SrcIpAddr, Country, Risk, Foothold, Tactics, Sources, Signals, Techniques",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "1de9c5bf-e993-53de-a804-cdfffee2105b",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "auth_pivot(_startTime, _endTime) | order by Successes desc, Failures desc | project SrcIpAddr, Verdict, Failures, Accounts, LoggedOnAs",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "dd21cabb-5318-5f3b-a317-16e08a381ed2",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "beaconing(_startTime, _endTime) | top 15 by RegularPct desc | project SrcIpAddr, DstIpAddr, DstCountry, Verdict, Sessions, IntervalSec, RegularPct, MaxMB",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "9f83b8c1-3c91-5bc2-bffb-6243fcd24cdc",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "egress_by_country(_startTime, _endTime) | top 10 by MB desc | project Country, MB",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "b462fb2b-e612-5b86-83ab-0140fa5581e5",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "web_attacks(_startTime, _endTime) | order by Requests desc | project Type, Requests",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "b90eab93-7423-5f6b-9840-a01aa8b248b1",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "auth_failure_anomalies(1d)\n| mv-expand TimeGenerated to typeof(datetime), Failures to typeof(long), Baseline to typeof(real)\n| summarize ['Mesurés'] = sum(Failures), Attendus = round(sum(Baseline), 1) by TimeGenerated",
+      "usedVariables": []
+    },
+    {
+      "id": "2ea51f5b-c5c4-5654-b940-077ccb99ffde",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
@@ -362,42 +1146,257 @@
       "usedVariables": []
     },
     {
-      "id": "c878fcd5-b204-5a08-85a7-c6e6558a0964",
+      "id": "d7a937af-c3d4-59d0-a2de-d7457b4f45d5",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "let e = toscalar(entity_risk(1d) | top 1 by RiskIndex desc | project Entity);\nSecurityEvents | where TimeGenerated > ago(1d) and DvcHostname == e and isnotempty(TechniqueId)\n| project TimeGenerated, DvcHostname, TechniqueId, TargetUsername, SrcIpAddr | order by TimeGenerated desc | take 100",
-      "usedVariables": []
+      "text": "entity_timeline(_entite, 1d) | where isnotempty(TechniqueId)\n| project TimeGenerated, SourceType, TechniqueId, SrcIpAddr, DvcHostname, TargetUsername | order by TimeGenerated desc | take 200",
+      "usedVariables": [
+        "_entite"
+      ]
     },
     {
-      "id": "9c57d26b-3dbf-55d2-b20f-c9107ff55c64",
+      "id": "0aa63964-b2cf-55c8-bebe-e74748685daf",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "source_health()",
-      "usedVariables": []
-    },
-    {
-      "id": "5802447e-af07-591f-85af-97763f3bd008",
-      "dataSource": {
-        "kind": "inline",
-        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
-      },
-      "text": "parse_errors | where CollectedAt between (_startTime .. _endTime) | summarize Errors = count() by bin(CollectedAt, 1h), SourceType",
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where ResultCode == \"500121\" | count",
       "usedVariables": [
         "_startTime",
         "_endTime"
       ]
     },
     {
-      "id": "440cd5ee-1d3c-5d93-a55f-4d58daafbabf",
+      "id": "cf17ce5f-3cb9-5aca-91fe-955b1c4b1217",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "detection_quality() | order by RuleId asc",
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where AuthProtocol == \"deviceCode\" and EventResult == \"Success\" | count",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "71fe8004-8d87-5aff-a8e2-ab4cd2712b41",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"ai_gateway\" and EventResult == \"Failure\" | count",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "9984b29d-bdb6-55ef-a069-45c41c7af8b6",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"ai_gateway\" | summarize round(sum(SrcBytes) / 1048576.0, 0)",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "7b00ea3c-94ee-5b64-aab8-3c16dd4589ae",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where EventType == \"CloudSignIn\"\n| extend Resultat = case(ResultCode == \"0\", \"réussie\", ResultCode == \"500121\", \"MFA refusé\", \"mot de passe faux\")\n| summarize Connexions = count() by bin(TimeGenerated, 1h), Resultat",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "207118e1-38c3-5e9a-ac76-19f07d580456",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"ai_gateway\" and EventType == \"tool_call\"\n| summarize Mo = round(sum(SrcBytes) / 1048576.0, 1) by bin(TimeGenerated, 1h), AppName",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "1dc6762f-2453-5991-95af-312ad2fad563",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"entra_id\" and isnotempty(SessionId) and EventResult == \"Success\"\n| summarize Pays = strcat_array(make_set(SrcCountry), \" -> \"), Adresses = dcount(SrcIpAddr), n = dcount(SrcCountry) by TargetUsername, SessionId\n| where n > 1 | project TargetUsername, SessionId, Pays, Adresses",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "dd44f64a-195e-5cb1-a2dc-18073c99de8e",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where EventType == \"OAuthConsent\"\n| project TimeGenerated, TargetUsername, AppName, Permissions = tostring(AdditionalFields.permissions), ['Éditeur vérifié'] = tostring(AdditionalFields.publisher_verified)",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "21647e80-b766-5e6d-aff5-3567ce66421e",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | where RuleId in (\"R12\", \"R13\", \"R14\", \"R15\", \"R16\", \"R17\", \"R18\")\n| project AlertTime, Severity, RiskScore, RuleName, Entity, Evidence = tostring(Evidence) | order by AlertTime desc",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "6e2ae1d5-9d39-51d5-b892-d29dbe944762",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "source_health() | order by SourceType asc",
+      "usedVariables": []
+    },
+    {
+      "id": "10ac4e48-824a-56ba-8f30-ed325286be63",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "source_heatmap(_startTime, _endTime) | order by Slot asc | project Heure = Slot, SourceType, Events",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "c72f200c-0dc8-5306-ba8e-cd42d2b56f4c",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "ingest_lag(_startTime, _endTime) | order by Slot asc",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "8d99d8d5-9357-509c-a965-994959115eef",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "reject_patterns(_startTime, _endTime) | top 10 by Rejects desc | project SourceType, Rejects, Shape, FirstSeen, LastSeen",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "6b32554b-3500-591e-8548-d9c1650d4f3d",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "field_completeness(_startTime, _endTime) | order by SourceType asc",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "ddde2dc7-61bc-5dbf-b53e-7b80b6242db6",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "detection_quality() | lookup kind=leftouter detection_recall() on RuleId | order by RuleId asc\n| project RuleId, RuleName, PrecisionPct, RecallPct, Attacks, Detected, FalsePositives",
+      "usedVariables": []
+    },
+    {
+      "id": "6f6b885a-9633-501d-a8ff-117a20d578ec",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "attack_replay() | order by Start desc | project Start, Scenario, Stages, Verdict, DetectedAfterMin, Rules",
+      "usedVariables": []
+    },
+    {
+      "id": "a11d0bd5-eaf4-5f71-8b9c-bfffc1d8b566",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "soc_metrics() | order by Priority asc",
+      "usedVariables": []
+    },
+    {
+      "id": "b079798a-2a70-5f34-94bf-49709d51c793",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by bin(AlertTime, 1h), Severity",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "4c8885de-526b-53d4-9c87-4a27df09e817",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "alerts_enriched() | where AlertTime between (_startTime .. _endTime) | summarize Minutes = round(avg(DetectionDelayMin), 1) by RuleId | order by Minutes desc",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
+    },
+    {
+      "id": "f361f743-7e4b-57f4-bc8a-895144457e28",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "alerts_enriched() | summarize Alertes = count() by Analyste = iff(isempty(Analyst), \"non attribuée\", Analyst) | order by Alertes desc",
+      "usedVariables": []
+    },
+    {
+      "id": "8f682b52-a7ba-5c3e-be3e-36f236a9266e",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "alerts_enriched() | summarize Alertes = count() by Verdict = iff(isempty(Verdict), \"en attente\", Verdict)",
+      "usedVariables": []
+    },
+    {
+      "id": "31ae6e03-9d86-53c7-a30e-60e844350c03",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "alerts_enriched() | where Status != \"Closed\" | order by RiskScore desc, AlertTime asc | project AlertTime, RiskScore, RuleName, Entity, Status | take 25",
       "usedVariables": []
     }
   ],
@@ -408,12 +1407,24 @@
       "name": "SOC temps réel"
     },
     {
-      "id": "88ebf49f-eb3d-5e7e-98a1-3fb74e53d481",
-      "name": "Investigation"
+      "id": "1f4dc24e-12dc-5a3f-a800-089d8d811ae4",
+      "name": "Chaîne d'attaque"
     },
     {
-      "id": "29623238-6a93-5148-a1a8-c54461f4f19b",
+      "id": "dacb2f9e-459a-5f79-9aee-18c1b101cd3c",
+      "name": "Chasse"
+    },
+    {
+      "id": "9943bc73-b76d-57b4-8809-01f473a1b8c5",
+      "name": "Identité et IA"
+    },
+    {
+      "id": "76b9f853-4152-51ec-992f-6b59d743f7e6",
       "name": "Santé du SIEM"
+    },
+    {
+      "id": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
+      "name": "Pilotage du SOC"
     }
   ],
   "dataSources": [
@@ -442,6 +1453,34 @@
       },
       "showOnPages": {
         "kind": "all"
+      }
+    },
+    {
+      "kind": "string",
+      "id": "a2026678-34a6-5c22-97ff-6c6df54d5b5b",
+      "displayName": "Entité",
+      "description": "",
+      "variableName": "_entite",
+      "selectionType": "scalar",
+      "includeAllOption": false,
+      "defaultValue": {
+        "kind": "query-result"
+      },
+      "dataSource": {
+        "kind": "query",
+        "columns": {
+          "value": "Entity"
+        },
+        "queryRef": {
+          "kind": "query",
+          "queryId": "69a1de35-f562-55eb-baf2-29ed73e64555"
+        }
+      },
+      "showOnPages": {
+        "kind": "selection",
+        "pageIds": [
+          "dacb2f9e-459a-5f79-9aee-18c1b101cd3c"
+        ]
       }
     }
   ]

@@ -1,0 +1,48 @@
+table AiAgents
+
+	measure 'Appels aux agents IA' = SUM(AiAgents[Calls])
+		formatString: #,##0
+
+	measure 'Appels bloqués' = SUM(AiAgents[Blocked])
+		formatString: #,##0
+
+	measure 'Mo sortis par les agents' = SUM(AiAgents[OutMB])
+		formatString: #,##0.0
+
+	column Hour
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: Hour
+
+	column EventDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: EventDate
+
+	column Agent
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Agent
+
+	column Calls
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Calls
+
+	column Blocked
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Blocked
+
+	column OutMB
+		dataType: double
+		summarizeBy: none
+		sourceColumn: OutMB
+
+	partition AiAgents = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "ai_hourly()")
+				in
+				    Source

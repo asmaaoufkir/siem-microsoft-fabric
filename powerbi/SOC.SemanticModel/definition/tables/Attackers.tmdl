@@ -1,0 +1,54 @@
+table Attackers
+
+	column SrcIpAddr
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SrcIpAddr
+
+	column Country
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Country
+
+	column Risk
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Risk
+
+	column Foothold
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Foothold
+
+	column Tactics
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Tactics
+
+	column Sources
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Sources
+
+	column Techniques
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Techniques
+
+	column Signals
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Signals
+
+	column FirstSeen
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: FirstSeen
+
+	partition Attackers = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "attackers(ago(7d), now())")
+				in
+				    Source

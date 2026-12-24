@@ -14,28 +14,34 @@
     | project SrcIpAddr, Country, Risk, Foothold = iff(Foothold, "CONNECTÉ", "-"), Tactics, Sources, Techniques, Signals, FirstSeen, ActiveMin
 }
 
-// Chemin d'attaque par poste, en minutes après le premier signal
+// Chemin d'attaque par poste, en minutes après le premier signal. Le point d'ancrage est le premier accès distant
+// externe : une simple faute de frappe (T1110) le soir ne doit pas déplacer la fenêtre de 4 h.
 .create-or-alter function with (folder='hunting') attack_paths(s:datetime, e:datetime) {
     let sig = materialize(signals(s, e) | where isnotempty(DvcHostname) and SourceType == "windows_security");
-    let anchor = sig | where TacticName in ("Initial Access", "Credential Access") | summarize Anchor = max(TimeGenerated) by DvcHostname;
-    sig
-    | lookup kind=inner anchor on DvcHostname
-    | where TimeGenerated between (Anchor - 2h .. Anchor + 2h)
-    | summarize T = min(TimeGenerated), N = count_distinct(EventId) by DvcHostname, TacticName
-    | as steps
-    | lookup (steps | summarize Start = min(T) by DvcHostname) on DvcHostname
-    | order by DvcHostname asc, T asc
-    | summarize Tactics = count(), Events = sum(N), FirstSeen = min(T), SpanMin = datetime_diff('minute', max(T), min(T)), Path = strcat_array(make_list(strcat("+", datetime_diff('minute', T, Start), " min ", TacticName)), " > ") by DvcHostname
+    // un même poste peut être attaqué deux fois dans la journée : une ligne par intrusion, pas par poste
+    let anchor = sig | where TechniqueId == "T1133" | order by DvcHostname asc, TimeGenerated asc
+        | extend Anchor = row_window_session(TimeGenerated, 2h, 1h, DvcHostname != prev(DvcHostname)) | distinct DvcHostname, Anchor;
+    let steps = sig
+        | join kind=inner anchor on DvcHostname
+        | where TimeGenerated between (Anchor - 2h .. Anchor + 2h)
+        | summarize T = min(TimeGenerated), N = count_distinct(EventId) by DvcHostname, Anchor, TacticName;
+    steps
+    | lookup (steps | summarize Start = min(T) by DvcHostname, Anchor) on DvcHostname, Anchor
+    | order by DvcHostname asc, Anchor asc, T asc
+    | summarize Tactics = count(), Events = sum(N), FirstSeen = min(T), SpanMin = datetime_diff('minute', max(T), min(T)), Path = strcat_array(make_list(strcat("+", datetime_diff('minute', T, Start), " min ", TacticName)), " > ") by DvcHostname, Anchor
     | where Tactics >= 3
+    | project-away Anchor
 }
 
-// Force brute / spray suivi ou non d'une connexion
+// Force brute / spray suivi ou non d'une connexion. Le critère est la rafale (10 échecs dans la même heure) :
+// un utilisateur qui se trompe dix fois dans la journée n'est pas un attaquant.
 .create-or-alter function with (folder='hunting') auth_pivot(s:datetime, e:datetime) {
-    SecurityEvents
-    | where TimeGenerated between (s .. e) and EventCategory == "Authentication" and is_public_ip(SrcIpAddr)
-    | invoke dedup()
+    let ev = materialize(SecurityEvents | where TimeGenerated between (s .. e) and EventCategory == "Authentication" and is_public_ip(SrcIpAddr) | invoke dedup());
+    let burst = ev | where EventResult == "Failure" | summarize n = count() by SrcIpAddr, bin(TimeGenerated, 1h) | summarize PeakPerHour = max(n) by SrcIpAddr;
+    ev
     | summarize Failures = countif(EventResult == "Failure"), Successes = countif(EventResult == "Success"), Accounts = dcount(TargetUsername), LoggedOnAs = make_set_if(TargetUsername, EventResult == "Success", 5), Targets = make_set_if(DvcHostname, isnotempty(DvcHostname), 5) by SrcIpAddr
-    | where Failures >= 10
+    | lookup kind=inner burst on SrcIpAddr
+    | where PeakPerHour >= 10
     | project SrcIpAddr, Verdict = case(Successes > 0, "COMPROMIS", Accounts >= 4, "SPRAY", "FORCE BRUTE"), Failures, Accounts, Successes, LoggedOnAs = strcat_array(LoggedOnAs, ", "), Targets = strcat_array(Targets, ", ")
 }
 

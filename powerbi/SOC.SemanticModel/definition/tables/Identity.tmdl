@@ -1,0 +1,45 @@
+table Identity
+
+	measure 'Connexions cloud' = SUM(Identity[SignIns])
+		formatString: #,##0
+
+	measure 'Demandes MFA refusées' = CALCULATE([Connexions cloud], Identity[Outcome] = "MFA refusé")
+		formatString: #,##0
+
+	column Hour
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: Hour
+
+	column EventDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: EventDate
+
+	column SrcCountry
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SrcCountry
+
+	column AppName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: AppName
+
+	column Outcome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Outcome
+
+	column SignIns
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: SignIns
+
+	partition Identity = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "identity_hourly()")
+				in
+				    Source

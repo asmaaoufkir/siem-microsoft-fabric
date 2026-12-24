@@ -478,23 +478,23 @@
   ],
   "silent_sources": [
     {
-      "AlertTime": "2026-12-24T21:17:00Z",
-      "Entity": "nginx_access",
-      "Evidence": {
-        "cause": "logs reçus mais illisibles : format changé ?",
-        "silent_minutes": 11.0,
-        "expected_events": 11.2,
-        "last_event_id": "6b9393bd25a031d859f93ca09aab8a929c57ebb2c568bcbebc30b98dfb715926"
-      }
-    },
-    {
-      "AlertTime": "2026-12-24T13:02:00Z",
+      "AlertTime": "2026-12-24T13:09:00Z",
       "Entity": "windows_security",
       "Evidence": {
         "cause": "plus aucun log reçu",
         "silent_minutes": 56.0,
         "expected_events": 13.0,
-        "last_event_id": "8709d58c7552508ff8d91a95c1648eb9ed72dedb3c0773a7ff04b8a4fcb8d6cb"
+        "last_event_id": "0c5b3edfc70021ba0436a0736d4b8ed0b5d5a22f037d35bcdc315487f0aab3e5"
+      }
+    },
+    {
+      "AlertTime": "2026-12-24T21:24:00Z",
+      "Entity": "nginx_access",
+      "Evidence": {
+        "cause": "logs reçus mais illisibles : format changé ?",
+        "silent_minutes": 11.0,
+        "expected_events": 11.1,
+        "last_event_id": "70936f3e38720b9a19b7747d4d52d18d1fc1e58eb928b795dcdfc81770bfaf5b"
       }
     }
   ],
@@ -707,7 +707,7 @@
     },
     {
       "SourceType": "linux_sshd",
-      "Events24h": 805,
+      "Events24h": 804,
       "ParseErrors24h": 23,
       "ParseErrorPct": 2.78,
       "P95LagSeconds": 479.0,
@@ -717,7 +717,7 @@
     },
     {
       "SourceType": "nginx_access",
-      "Events24h": 2543,
+      "Events24h": 2541,
       "ParseErrors24h": 104,
       "ParseErrorPct": 3.93,
       "P95LagSeconds": 5.8,
@@ -727,7 +727,7 @@
     },
     {
       "SourceType": "paloalto",
-      "Events24h": 1036,
+      "Events24h": 1035,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
       "P95LagSeconds": 5.9,
@@ -755,10 +755,10 @@
       "Closed": 4,
       "FalsePositives": 0,
       "MttdMin": 21.9,
-      "MttaMin": 11.5,
+      "MttaMin": 9.8,
       "AckTargetMin": 15,
-      "SlaPct": 50.0,
-      "MttrMin": 67.3
+      "SlaPct": 75.0,
+      "MttrMin": 95.0
     },
     {
       "Priority": "P2",
@@ -768,10 +768,10 @@
       "Closed": 13,
       "FalsePositives": 0,
       "MttdMin": 17.0,
-      "MttaMin": 36.2,
+      "MttaMin": 33.9,
       "AckTargetMin": 60,
       "SlaPct": 100.0,
-      "MttrMin": 116.7
+      "MttrMin": 115.9
     },
     {
       "Priority": "P3",
@@ -781,10 +781,10 @@
       "Closed": 27,
       "FalsePositives": 0,
       "MttdMin": 10.9,
-      "MttaMin": 198.8,
+      "MttaMin": 165.2,
       "AckTargetMin": 480,
       "SlaPct": 100.0,
-      "MttrMin": 265.4
+      "MttrMin": 246.3
     }
   ],
   "attack_graph": [
@@ -837,6 +837,21 @@
       "MinutesAfterEntry": 18
     }
   ],
+  "attack_paths": [
+    {
+      "DvcHostname": "ws-hr-03",
+      "Tactics": 6,
+      "SpanMin": 50,
+      "Path": "+0 min Credential Access > +41 min Initial Access > +42 min Execution > +44 min Discovery > +48 min Privilege Escalation > +50 min Persistence"
+    },
+    {
+      "DvcHostname": "ws-sales-21",
+      "Tactics": 6,
+      "SpanMin": 19,
+      "Path": "+0 min Credential Access > +10 min Initial Access > +11 min Execution > +13 min Discovery > +17 min Privilege Escalation > +19 min Persistence"
+    }
+  ],
+  "auth_pivot_benign": 0,
   "materialized_view_events": 6508,
   "anomaly_series": 3,
   "checks": {
@@ -846,8 +861,9 @@
     "précision >= 95 % par règle": true,
     "rappel >= 80 % par règle": true,
     "chaque étape de la kill chain est détectée": true,
+    "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": true,
     "chaque attaque injectée est détectée": true
   },
-  "run_at_utc": "2026-12-24T23:32:00+00:00",
-  "duration_s": 51
+  "run_at_utc": "2026-12-24T23:39:00+00:00",
+  "duration_s": 154
 }

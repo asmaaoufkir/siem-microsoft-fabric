@@ -38,9 +38,22 @@ TABLES = {
         ("RuleId", S), ("RuleName", S), ("EventsFired", I), ("TruePositives", I), ("FalsePositives", I), ("PrecisionPct", D)]),
     "KillChainCoverage": ("kill_chain_coverage()", "directQuery", [
         ("Stage", S), ("Events", I), ("TaggedAtIngest", I), ("Covered", I), ("SignalsPct", D), ("WithRulesPct", D)]),
+    "DetectionRecall": ("detection_recall()", "directQuery", [
+        ("RuleId", S), ("Attacks", I), ("Detected", I), ("RecallPct", D)]),
+    "Attackers": ("attackers(ago(7d), now())", "directQuery", [
+        ("SrcIpAddr", S), ("Country", S), ("Risk", I), ("Foothold", S), ("Tactics", I), ("Sources", I), ("Techniques", S), ("Signals", I), ("FirstSeen", T)]),
+    "AttackReplay": ("attack_replay()", "directQuery", [
+        ("Start", T), ("Scenario", S), ("Stages", I), ("Events", I), ("Verdict", S), ("DetectedAfterMin", I), ("Rules", S)]),
+    "Identity": ("identity_hourly()", "directQuery", [
+        ("Hour", T), ("EventDate", T), ("SrcCountry", S), ("AppName", S), ("Outcome", S), ("SignIns", I)]),
+    "AiAgents": ("ai_hourly()", "directQuery", [
+        ("Hour", T), ("EventDate", T), ("Agent", S), ("Calls", I), ("Blocked", I), ("OutMB", D)]),
+    "SocKpi": ("soc_metrics()", "directQuery", [
+        ("Priority", S), ("Severity", S), ("AlertCount", I), ("Acked", I), ("Closed", I), ("FalsePositives", I), ("MttdMin", D), ("MttaMin", D),
+        ("AckTargetMin", I), ("SlaPct", D), ("MttrMin", D)]),
     "Rules": ("DetectionRules", "dual", [
         ("RuleId", S), ("RuleName", S), ("Severity", S), ("RiskScore", I), ("TechniqueId", S), ("EntityType", S),
-        ("SuppressionMinutes", I)]),
+        ("SuppressionMinutes", I), ("Playbook", S)]),
     "Mitre": ("MitreTechniques", "dual", [
         ("TechniqueId", S), ("TechniqueName", S), ("TacticId", S), ("TacticName", S), ("TacticOrder", I)]),
 }
@@ -64,12 +77,25 @@ MEASURES = {
     "DetectionQuality": [
         ("Précision des règles", "DIVIDE(SUM(DetectionQuality[TruePositives]), SUM(DetectionQuality[EventsFired]))", "0.0 %"),
     ],
+    "DetectionRecall": [
+        ("Rappel des règles", "DIVIDE(SUM(DetectionRecall[Detected]), SUM(DetectionRecall[Attacks]))", "0.0 %"),
+    ],
+    "Identity": [
+        ("Connexions cloud", "SUM(Identity[SignIns])", "#,##0"),
+        ("Demandes MFA refusées", 'CALCULATE([Connexions cloud], Identity[Outcome] = "MFA refusé")', "#,##0"),
+    ],
+    "AiAgents": [
+        ("Appels aux agents IA", "SUM(AiAgents[Calls])", "#,##0"),
+        ("Appels bloqués", "SUM(AiAgents[Blocked])", "#,##0"),
+        ("Mo sortis par les agents", "SUM(AiAgents[OutMB])", "#,##0.0"),
+    ],
 }
 
 RELATIONSHIPS = [
     ("Alerts.AlertDate", "Calendar.Date"), ("Events.EventDate", "Calendar.Date"),
     ("Incidents.IncidentDate", "Calendar.Date"), ("Alerts.RuleId", "Rules.RuleId"),
-    ("DetectionQuality.RuleId", "Rules.RuleId"), ("Alerts.TechniqueId", "Mitre.TechniqueId"),
+    ("DetectionQuality.RuleId", "Rules.RuleId"), ("DetectionRecall.RuleId", "Rules.RuleId"),
+    ("Identity.EventDate", "Calendar.Date"), ("AiAgents.EventDate", "Calendar.Date"), ("Alerts.TechniqueId", "Mitre.TechniqueId"),
     ("Events.TechniqueId", "Mitre.TechniqueId"),
 ]
 
@@ -186,11 +212,38 @@ PAGES = [
         visual("tableEx", "Couverture de la kill chain simulée", 20, 460, 1240, 240, Values=columns(
             "KillChainCoverage", "Stage", "Events", "TaggedAtIngest", "Covered", "SignalsPct", "WithRulesPct")),
     ]),
+    ("attaquants", "Attaquants et rejeu", [
+        visual("tableEx", "Attaquants externes classés par risque", 20, 20, 1240, 330, Values=columns(
+            "Attackers", "SrcIpAddr", "Country", "Risk", "Foothold", "Tactics", "Sources", "Signals", "Techniques")),
+        visual("tableEx", "Rejeu des attaques simulées : détectées, et en combien de temps", 20, 370, 1240, 330, Values=columns(
+            "AttackReplay", "Start", "Scenario", "Stages", "Events", "Verdict", "DetectedAfterMin", "Rules")),
+    ]),
+    ("identite", "Identité et agents IA", [
+        visual("cardVisual", "Indicateurs clés", 20, 20, 1240, 130, Data=[
+            mea("Identity", "Connexions cloud"), mea("Identity", "Demandes MFA refusées"), mea("AiAgents", "Appels aux agents IA"),
+            mea("AiAgents", "Appels bloqués"), mea("AiAgents", "Mo sortis par les agents")]),
+        visual("lineChart", "Connexions cloud par résultat", 20, 170, 610, 260,
+               Category=[col("Identity", "Hour")], Series=[col("Identity", "Outcome")], Y=[mea("Identity", "Connexions cloud")]),
+        visual("lineChart", "Données sorties par agent IA (Mo)", 650, 170, 610, 260,
+               Category=[col("AiAgents", "Hour")], Series=[col("AiAgents", "Agent")], Y=[mea("AiAgents", "Mo sortis par les agents")]),
+        visual("clusteredBarChart", "Connexions cloud par pays", 20, 450, 610, 250,
+               Category=[col("Identity", "SrcCountry")], Y=[mea("Identity", "Connexions cloud")]),
+        visual("clusteredBarChart", "Appels bloqués par agent", 650, 450, 610, 250,
+               Category=[col("AiAgents", "Agent")], Y=[mea("AiAgents", "Appels bloqués")]),
+    ]),
+    ("pilotage", "Pilotage du SOC", [
+        visual("tableEx", "Objectifs de service (prise en charge simulée, détection mesurée)", 20, 20, 1240, 200, Values=columns(
+            "SocKpi", "Priority", "Severity", "AlertCount", "Closed", "FalsePositives", "MttdMin", "MttaMin", "AckTargetMin", "SlaPct", "MttrMin")),
+        visual("clusteredBarChart", "Alertes par analyste", 20, 240, 610, 460,
+               Category=[col("Alerts", "Analyst")], Y=[mea("Alerts", "Nb alertes")]),
+        visual("clusteredBarChart", "Alertes par playbook à suivre", 650, 240, 610, 460,
+               Category=[col("Rules", "Playbook")], Y=[mea("Alerts", "Nb alertes")]),
+    ]),
     ("sante", "Santé du SIEM", [
         visual("tableEx", "Sources : fraîcheur, latence, parsing", 20, 20, 1240, 190, Values=columns(
             "SourceHealth", "SourceType", "Health", "LastEvent", "MinutesSilent", "Events24h", "P95LagSeconds", "ParseErrors24h", "ParseErrorPct")),
         visual("cardVisual", "Qualité des détections", 20, 230, 300, 470, Data=[
-            mea("DetectionQuality", "Précision des règles"), mea("Alerts", "Techniques ATT&CK détectées")]),
+            mea("DetectionQuality", "Précision des règles"), mea("DetectionRecall", "Rappel des règles"), mea("Alerts", "Techniques ATT&CK détectées")]),
         visual("tableEx", "Précision par règle (vérité terrain simulée)", 340, 230, 920, 470, Values=columns(
             "DetectionQuality", "RuleId", "RuleName", "EventsFired", "TruePositives", "FalsePositives", "PrecisionPct")),
     ]),

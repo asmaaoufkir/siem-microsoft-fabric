@@ -109,7 +109,8 @@ def deploy(root: Path, workspace_id: str, fabric_token, kusto_token, history_hou
     for script in sorted((root / "kql").glob("*.kql")):
         print(f"KQL {script.name} : {k.run_script(script.read_text(encoding='utf-8'))} commandes")
 
-    if history_hours and k.query("bronze_raw | count")[0]["Count"] == 0:
+    # Base neuve, ou dernière simulation trop ancienne : une journée complète est rejouée (l'existant est conservé)
+    if history_hours and k.query(f"bronze_raw | where CollectedAt > ago({history_hours}h) | count")[0]["Count"] == 0:
         end = datetime.now(timezone.utc).replace(second=0, microsecond=0)
         gen = Generator(seed=7).history(end, history_hours)
         rows = gen.rows()
@@ -117,6 +118,7 @@ def deploy(root: Path, workspace_id: str, fabric_token, kusto_token, history_hou
         k.ingest_bronze(rows)
         print(f"historique : {len(rows)} lignes brutes ; détections rejouées : "
               f"{k.replay_detections(end - timedelta(hours=history_hours), end)} exécutions")
+        k.mgmt(f".set-or-append AlertTriage <| simulate_triage(datetime({end:%Y-%m-%dT%H:%M:%SZ}))")
 
     dashboard = (root / "dashboard" / "RealTimeDashboard.json").read_text(encoding="utf-8")
     dashboard = (dashboard.replace("__DATABASE_ID__", db_id).replace("__WORKSPACE_ID__", workspace_id)
