@@ -6,10 +6,29 @@ notebook Fabric : le même code déploie et alimente l'émulateur et l'Eventhous
 from __future__ import annotations
 
 import json
+import random
 import re
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+
+
+ATTEMPTS = 7
+
+
+def open_with_retry(request: urllib.request.Request, timeout: int, base_s: float = 0.5):
+    """Réessaie quand le service répond 429 (trop de requêtes) : la commande a été refusée AVANT exécution, la relancer
+    est donc sans risque. Attente demandée par le service (Retry-After), sinon exponentielle avec une part de hasard,
+    pour que des clients parallèles ne reviennent pas tous au même instant. Toute autre erreur remonte aussitôt."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == ATTEMPTS:
+                raise
+            asked = e.headers.get("Retry-After", "")
+            time.sleep(min(float(asked), 120) if asked.isdigit() else base_s * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
 
 
 class Kusto:
@@ -22,7 +41,7 @@ class Kusto:
             headers["Authorization"] = f"Bearer {self.token() if callable(self.token) else self.token}"
         req = urllib.request.Request(f"{self.uri}{path}", json.dumps({"db": self.database, "csl": csl}).encode("utf-8"), headers)
         try:
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with open_with_retry(req, timeout=300) as r:
                 body = json.load(r)
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"Kusto {e.code}: {e.read().decode(errors='replace')[:1500]}\n--- commande ---\n{csl[:600]}") from None

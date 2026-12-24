@@ -13,7 +13,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from kql_client import Kusto
+from kql_client import Kusto, open_with_retry
 from siem_gen import Generator
 
 API = "https://api.fabric.microsoft.com/v1"
@@ -30,7 +30,7 @@ class Fabric:
                                      {"Authorization": f"Bearer {self.token()}", "Content-Type": "application/json"},
                                      method=method)
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with open_with_retry(req, timeout=120, base_s=5) as r:
                 raw = r.read()
                 return r.status, r.headers, json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:

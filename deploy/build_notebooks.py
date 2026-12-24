@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -23,8 +24,7 @@ FILES = [*ROOT.glob("kql/*.kql"), ROOT / "generator/siem_gen.py", ROOT / "deploy
 def bundle() -> str:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(p for p in FILES if p.is_file()):
-            # date fixe : le notebook généré est identique d'une machine à l'autre (vérifié par la CI)
+        for f in sorted((p for p in FILES if p.is_file()), key=lambda p: p.relative_to(ROOT).as_posix()):
             entry = zipfile.ZipInfo(f.relative_to(ROOT).as_posix(), (2026, 1, 1, 0, 0, 0))
             z.writestr(entry, f.read_bytes(), zipfile.ZIP_DEFLATED)
     return base64.b64encode(buf.getvalue()).decode()
@@ -39,11 +39,20 @@ def md(source: str) -> dict:
     return {"cell_type": "markdown", "metadata": {}, "source": source.splitlines(True)}
 
 
+def content(text: str) -> tuple[str, dict[str, bytes]]:
+    """Notebook sans son archive, et fichiers de l'archive : la compression varie d'une machine à l'autre, pas le contenu."""
+    packed = re.search(r'b64decode\(\\"([A-Za-z0-9+/=]+)', text)[1]
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(packed))) as z:
+        return text.replace(packed, ""), {name: z.read(name) for name in z.namelist()}
+
+
 def notebook(path: Path, cells: list[dict]) -> None:
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({"cells": cells, "nbformat": 4, "nbformat_minor": 5, "metadata": {
+    text = json.dumps({"cells": cells, "nbformat": 4, "nbformat_minor": 5, "metadata": {
         "language_info": {"name": "python"}, "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}},
-        indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        indent=1, ensure_ascii=False) + "\n"
+    if not path.exists() or content(path.read_text(encoding="utf-8")) != content(text):
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main() -> None:

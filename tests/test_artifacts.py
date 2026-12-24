@@ -15,8 +15,10 @@ import os
 import re
 import sys
 import types
+import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -144,11 +146,45 @@ def check_git_folder() -> int:
     return errors
 
 
+def check_throttling() -> int:
+    """Le client patiente quand Kusto répond 429, et ne relance jamais une commande qui a échoué pour une autre raison."""
+    calls = []
+
+    class Busy(BaseHTTPRequestHandler):
+        def do_POST(self):
+            csl = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["csl"]
+            calls.append(csl)
+            code = 400 if csl == "faux" else 429 if calls.count(csl) < 3 else 200
+            body = json.dumps({"Tables": [{"Columns": [{"ColumnName": "n"}], "Rows": [[1]]}]}).encode()
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Busy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    k = Kusto(f"http://127.0.0.1:{server.server_port}", "x")
+    ok = k.query("lent") == [{"n": 1}] and calls.count("lent") == 3
+    try:
+        k.query("faux")
+        ok = False
+    except RuntimeError:
+        ok = ok and calls.count("faux") == 1
+    server.shutdown()
+    print(f"  429 deux fois puis succès, 400 jamais relancé : {'OK' if ok else 'ERREUR'}")
+    return not ok
+
+
 if __name__ == "__main__":
     print("Requêtes des tableaux de bord")
     errors = check_queries(Kusto(URI, DB))
     print("Notebook de déploiement (API Fabric simulée)")
     errors += run_notebook()
+    print("Service saturé")
+    errors += check_throttling()
     print("Dossier Git de Fabric")
     errors += check_git_folder()
     print("RÉSULTAT :", "OK" if not errors else f"{errors} erreur(s)")
