@@ -1,0 +1,92 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "c6e282959687581e8628",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 760,
+    "height": 420,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Mitre"
+                    }
+                  },
+                  "Property": "TacticName"
+                }
+              },
+              "queryRef": "Mitre.TacticName",
+              "nativeQueryRef": "TacticName"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Mitre"
+                    }
+                  },
+                  "Property": "TechniqueName"
+                }
+              },
+              "queryRef": "Mitre.TechniqueName",
+              "nativeQueryRef": "TechniqueName"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Alerts"
+                    }
+                  },
+                  "Property": "Nb alertes"
+                }
+              },
+              "queryRef": "Alerts.Nb alertes",
+              "nativeQueryRef": "Nb alertes"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Matrice tactiques × techniques (alertes)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

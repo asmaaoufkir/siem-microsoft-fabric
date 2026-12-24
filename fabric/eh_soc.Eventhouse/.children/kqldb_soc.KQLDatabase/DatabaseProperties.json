@@ -1,0 +1,6 @@
+{
+  "databaseType": "ReadWrite",
+  "parentEventhouseItemId": "47a56b31-9df8-5156-ae66-16b8104c32b6",
+  "oneLakeCachingPeriod": "P30D",
+  "oneLakeStandardStoragePeriod": "P90D"
+}

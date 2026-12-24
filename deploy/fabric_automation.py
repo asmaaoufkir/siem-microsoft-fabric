@@ -1,7 +1,9 @@
 """
 Détections planifiées dans Fabric, déployées « as code » (exécuté DEPUIS un notebook Fabric).
 
-- Pipeline `pl_soc_detections` : une activité KQL qui lance `.set-or-append Alerts <| new_alerts(now())`.
+- Pipeline `pl_soc_detections` : une activité KQL qui lance `.set-or-append Alerts <| new_alerts(<créneau>)`.
+  Le créneau (heure de déclenchement, à la minute) sert aussi d'étiquette d'ingestion : une nouvelle tentative
+  automatique ou un double lancement n'écrit pas les alertes une seconde fois.
 - Planification toutes les 5 minutes, avec une date de fin : la capacité d'essai n'est pas consommée indéfiniment.
 - Démo : une force brute SSH injectée en direct ; c'est le pipeline planifié, et lui seul, qui la détecte.
 """
@@ -18,8 +20,20 @@ from kql_client import Kusto
 from siem_gen import Generator
 
 PIPELINE = "pl_soc_detections"
-COMMAND = ".set-or-append Alerts <| new_alerts(now())"
+SLOT = "formatDateTime(pipeline().TriggerTime, 'yyyy-MM-ddTHH:mm:00Z')"
 TIMEZONE = "Romance Standard Time"      # Paris
+
+
+def detection_command(slot: str) -> str:
+    """Même commande que Kusto.run_detections, testée sur l'émulateur."""
+    return (f""".set-or-append Alerts with (tags='["ingest-by:{slot}"]', ingestIfNotExists='["{slot}"]') """
+            f"<| new_alerts(datetime({slot}))")
+
+
+def as_expression(slot_expression: str) -> str:
+    """La commande en expression de pipeline : @concat('…', formatDateTime(…), '…'), apostrophes doublées."""
+    pieces = [f"'{piece}'" for piece in detection_command("\0").replace("'", "''").split("\0")]
+    return "@concat(" + f", {slot_expression}, ".join(pieces) + ")"
 
 
 def pipeline_definition(workspace_id: str, db_id: str, query_uri: str) -> str:
@@ -29,7 +43,7 @@ def pipeline_definition(workspace_id: str, db_id: str, query_uri: str) -> str:
         "dependsOn": [],
         "policy": {"timeout": "0.00:10:00", "retry": 1, "retryIntervalInSeconds": 30,
                    "secureOutput": False, "secureInput": False},
-        "typeProperties": {"command": COMMAND, "commandTimeout": "00:10:00"},
+        "typeProperties": {"command": {"value": as_expression(SLOT), "type": "Expression"}, "commandTimeout": "00:10:00"},
         "linkedService": {"name": DATABASE, "objectId": db_id, "properties": {
             "annotations": [], "type": "KustoDatabase",
             "typeProperties": {"workspaceId": workspace_id, "endpoint": query_uri, "database": db_id}}},

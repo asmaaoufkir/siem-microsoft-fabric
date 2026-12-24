@@ -1,0 +1,130 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "1027b86674c95f659eef",
+  "position": {
+    "x": 20,
+    "y": 460,
+    "z": 2,
+    "width": 1240,
+    "height": 240,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "Stage"
+                }
+              },
+              "queryRef": "KillChainCoverage.Stage",
+              "nativeQueryRef": "Stage"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "Events"
+                }
+              },
+              "queryRef": "KillChainCoverage.Events",
+              "nativeQueryRef": "Events"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "TaggedAtIngest"
+                }
+              },
+              "queryRef": "KillChainCoverage.TaggedAtIngest",
+              "nativeQueryRef": "TaggedAtIngest"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "Covered"
+                }
+              },
+              "queryRef": "KillChainCoverage.Covered",
+              "nativeQueryRef": "Covered"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "SignalsPct"
+                }
+              },
+              "queryRef": "KillChainCoverage.SignalsPct",
+              "nativeQueryRef": "SignalsPct"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KillChainCoverage"
+                    }
+                  },
+                  "Property": "WithRulesPct"
+                }
+              },
+              "queryRef": "KillChainCoverage.WithRulesPct",
+              "nativeQueryRef": "WithRulesPct"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Couverture de la kill chain simulée'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

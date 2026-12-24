@@ -4,10 +4,15 @@
     SecurityEvents | where TimeGenerated between (s .. e) and isnotempty(TechniqueId)
 }
 
-// Acteurs externes classés par risque : tactiques x sources x point d'appui obtenu
+// Acteurs externes classés par risque : tactiques x sources x point d'appui obtenu.
+// Une adresse d'où quelqu'un se connecte normalement toute la journée (6 heures différentes) n'est pas un attaquant,
+// même avec quelques fautes de frappe ; sauf si une règle l'a déjà désignée.
 .create-or-alter function with (folder='hunting') attackers(s:datetime, e:datetime) {
+    let accused = Alerts | where RuleId in ("R01", "R02", "R11", "R12") and isnotempty(SrcIpAddr) | distinct SrcIpAddr;
+    let usual = SecurityEvents | where TimeGenerated between (e - 14d .. e) and EventCategory == "Authentication" and EventResult == "Success"
+        | summarize Hours = dcount(bin(TimeGenerated, 1h), 2) by SrcIpAddr | where Hours >= 6 and SrcIpAddr !in (accused) | project SrcIpAddr;
     signals(s, e)
-    | where is_public_ip(SrcIpAddr)
+    | where is_public_ip(SrcIpAddr) and SrcIpAddr !in (usual)
     | summarize Signals = count_distinct(EventId), Sources = dcount(SourceType), Tactics = dcount(TacticName), Techniques = strcat_array(array_sort_asc(make_set(TechniqueId)), ", "),
         Foothold = countif(TechniqueId == "T1133" or (EventCategory == "Authentication" and EventResult == "Success")) > 0, FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Country = take_any(SrcCountry) by SrcIpAddr
     | extend Risk = min_of(100, Tactics * 15 + (Sources - 1) * 25 + iff(Foothold, 30, 0) + iff(Signals >= 50, 5, 0)), ActiveMin = datetime_diff('minute', LastSeen, FirstSeen)

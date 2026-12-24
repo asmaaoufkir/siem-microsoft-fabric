@@ -1,0 +1,38 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Detections",
+        "type": "KustoQueryLanguage",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "command": {
+            "value": "@concat('.set-or-append Alerts with (tags=''[\"ingest-by:', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-ddTHH:mm:00Z'), '\"]'', ingestIfNotExists=''[\"', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-ddTHH:mm:00Z'), '\"]'') <| new_alerts(datetime(', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-ddTHH:mm:00Z'), '))')",
+            "type": "Expression"
+          },
+          "commandTimeout": "00:10:00"
+        },
+        "linkedService": {
+          "name": "kqldb_soc",
+          "objectId": "5f243787-2d1c-51e9-8ac8-bf0727702ddc",
+          "properties": {
+            "annotations": [],
+            "type": "KustoDatabase",
+            "typeProperties": {
+              "workspaceId": "00000000-0000-0000-0000-000000000000",
+              "endpoint": "__CLUSTER_URI__",
+              "database": "5f243787-2d1c-51e9-8ac8-bf0727702ddc"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

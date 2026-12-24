@@ -1,0 +1,158 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "18cff8cae6705ae6ab3c",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 1240,
+    "height": 330,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "SrcIpAddr"
+                }
+              },
+              "queryRef": "Attackers.SrcIpAddr",
+              "nativeQueryRef": "SrcIpAddr"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Country"
+                }
+              },
+              "queryRef": "Attackers.Country",
+              "nativeQueryRef": "Country"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Risk"
+                }
+              },
+              "queryRef": "Attackers.Risk",
+              "nativeQueryRef": "Risk"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Foothold"
+                }
+              },
+              "queryRef": "Attackers.Foothold",
+              "nativeQueryRef": "Foothold"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Tactics"
+                }
+              },
+              "queryRef": "Attackers.Tactics",
+              "nativeQueryRef": "Tactics"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Sources"
+                }
+              },
+              "queryRef": "Attackers.Sources",
+              "nativeQueryRef": "Sources"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Signals"
+                }
+              },
+              "queryRef": "Attackers.Signals",
+              "nativeQueryRef": "Signals"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Attackers"
+                    }
+                  },
+                  "Property": "Techniques"
+                }
+              },
+              "queryRef": "Attackers.Techniques",
+              "nativeQueryRef": "Techniques"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Attaquants externes classés par risque'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

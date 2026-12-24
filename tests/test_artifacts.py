@@ -12,6 +12,7 @@ import base64
 import io
 import json
 import os
+import re
 import sys
 import types
 import urllib.request
@@ -24,6 +25,8 @@ sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "generator"), str(ROOT / "power
 from kql_client import Kusto          # noqa: E402
 import build_powerbi                  # noqa: E402
 import build_dashboard                # noqa: E402
+from fabric_automation import SLOT, detection_command  # noqa: E402
+from test_siem import new_database   # noqa: E402
 
 URI, DB = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089"), os.environ.get("KUSTO_DB", "soc")
 KUSTO_TYPES = {"string": {"String"}, "int64": {"Int32", "Int64"}, "double": {"Double"}, "dateTime": {"DateTime"}}
@@ -116,10 +119,37 @@ def run_notebook() -> int:
     return 0 if len(items) == 5 else 1
 
 
+def check_git_folder() -> int:
+    """fabric/ : schéma Git déployable sur une base vide, références entre éléments cohérentes, commande du pipeline valide."""
+    folder, errors = ROOT / "fabric", 0
+    schema = (folder / "eh_soc.Eventhouse/.children/kqldb_soc.KQLDatabase/DatabaseSchema.kql").read_text(encoding="utf-8")
+    db = new_database("schema_git")
+    count = db.run_script(schema) + db.run_script(schema)              # deux fois : le schéma doit être rejouable
+    expected = {r["Name"] for r in Kusto(URI, "kqldb_soc").mgmt(".show functions")}
+    missing = expected - {r["Name"] for r in db.mgmt(".show functions")}
+    print(f"  schéma Git : {count // 2} commandes, {len(expected) - len(missing)}/{len(expected)} fonctions")
+    errors += bool(missing)
+    ids = {json.loads(p.read_text(encoding="utf-8"))["config"]["logicalId"] for p in folder.rglob(".platform")}
+    dash = json.loads((folder / "SOC temps reel.KQLDashboard/RealTimeDashboard.json").read_text(encoding="utf-8"))
+    pipe = json.loads((folder / "pl_soc_detections.DataPipeline/pipeline-content.json").read_text(encoding="utf-8"))
+    activity = pipe["properties"]["activities"][0]
+    errors += len(ids) != 6 or dash["dataSources"][0]["database"] not in ids or activity["linkedService"]["objectId"] not in ids
+    # l'expression du pipeline, évaluée comme par Fabric, doit donner une commande KQL acceptée et idempotente
+    text = activity["typeProperties"]["command"]["value"]
+    parts = re.findall(r"'((?:[^']|'')*)'(?=, |\))", text.replace(SLOT, "\0")[len("@concat("):])
+    command = "2026-01-01T00:00:00Z".join(p.replace("''", "'") for p in parts)
+    errors += command != detection_command("2026-01-01T00:00:00Z")
+    db.mgmt(command)
+    print(f"  6 éléments, références internes et commande du pipeline : {'OK' if not errors else 'ERREUR'}")
+    return errors
+
+
 if __name__ == "__main__":
     print("Requêtes des tableaux de bord")
     errors = check_queries(Kusto(URI, DB))
     print("Notebook de déploiement (API Fabric simulée)")
     errors += run_notebook()
+    print("Dossier Git de Fabric")
+    errors += check_git_folder()
     print("RÉSULTAT :", "OK" if not errors else f"{errors} erreur(s)")
     raise SystemExit(1 if errors else 0)

@@ -1,0 +1,4 @@
+expression ClusterUri = "__CLUSTER_URI__" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression DatabaseName = "__DATABASE_NAME__" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 KUSTO_URL="${KUSTO_URL:-http://127.0.0.1:8089}"
-KUSTO_DB="${KUSTO_DB:-soc_test}"
+KUSTO_DB="${KUSTO_DB:-soc}"
 
 kql() {
     curl -sf -X POST "$KUSTO_URL/v1/rest/query" -H 'Content-Type: application/json' \
@@ -15,7 +15,7 @@ kql() {
 rows() { jq -r '.Tables[0].Rows[] | @tsv'; }
 
 alertes() {
-    echo "Alertes par règle (12 règles, MITRE ATT&CK)"
+    echo "Alertes par règle (MITRE ATT&CK)"
     echo "------------------------------------------------"
     printf "%-5s %-10s %8s %10s\n" "Règle" "Technique" "Alertes" "Critiques"
     kql 'Alerts | summarize Alertes = count(), Critiques = countif(Severity == "Critical") by RuleId, TechniqueId
@@ -220,7 +220,7 @@ triage() {
     mgmt '.set-or-replace AlertTriage <| AlertTriage | where Analyst != "a.analyste"' > /dev/null
     local id rule ent
     IFS=$'\t' read -r id rule ent <<< "$(kql 'Alerts | where Severity == "Critical" and DvcHostname == "ws-hr-03"
-         | top 1 by AlertTime asc | project AlertId, RuleId, DvcHostname' | rows)"
+         | join kind=leftanti AlertTriage on AlertId | top 1 by AlertTime asc | project AlertId, RuleId, DvcHostname' | rows)"
     echo "Qualifier une alerte (table AlertTriage)"
     echo "------------------------------------------------"
     echo "Alerte $rule sur $ent (id ${id:0:10}…)"

@@ -1,0 +1,39 @@
+relationship 67734013-c7de-5753-a6f4-74e12171a17f
+	fromColumn: Alerts.AlertDate
+	toColumn: Calendar.Date
+
+relationship 1ad2fa7f-f227-51a6-b2e4-861bd117812b
+	fromColumn: Events.EventDate
+	toColumn: Calendar.Date
+
+relationship 4170bd9a-061e-50ec-89b9-4abad4be377f
+	fromColumn: Incidents.IncidentDate
+	toColumn: Calendar.Date
+
+relationship 3123020a-eb84-5a76-bca2-cb64fd7d5e49
+	fromColumn: Alerts.RuleId
+	toColumn: Rules.RuleId
+
+relationship fc9f558b-911f-5cf6-9a25-3b8ba3017a4a
+	fromColumn: DetectionQuality.RuleId
+	toColumn: Rules.RuleId
+
+relationship 4c02817d-42b0-5083-8327-72e9d80fa27b
+	fromColumn: DetectionRecall.RuleId
+	toColumn: Rules.RuleId
+
+relationship c9d4dfed-0ffc-552d-9655-1e0285df11e3
+	fromColumn: Identity.EventDate
+	toColumn: Calendar.Date
+
+relationship 587f84b0-00cb-5e31-a924-1c612b736960
+	fromColumn: AiAgents.EventDate
+	toColumn: Calendar.Date
+
+relationship f4069bad-3df3-505f-91d1-8a0a4003c27e
+	fromColumn: Alerts.TechniqueId
+	toColumn: Mitre.TechniqueId
+
+relationship b233a0ba-149d-5a5f-ab49-94068de1b836
+	fromColumn: Events.TechniqueId
+	toColumn: Mitre.TechniqueId

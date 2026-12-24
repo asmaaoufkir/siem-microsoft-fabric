@@ -1,0 +1,14 @@
+table Calendar
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: dd/MM/yyyy
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+	partition Calendar = calculated
+		mode: import
+		source = CALENDAR(TODAY() - 90, TODAY() + 1)

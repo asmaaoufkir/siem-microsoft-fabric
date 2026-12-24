@@ -1,0 +1,44 @@
+table AttackReplay
+
+	column Start
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: Start
+
+	column Scenario
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Scenario
+
+	column Stages
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Stages
+
+	column Events
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Events
+
+	column Verdict
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Verdict
+
+	column DetectedAfterMin
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: DetectedAfterMin
+
+	column Rules
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Rules
+
+	partition AttackReplay = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "attack_replay()")
+				in
+				    Source

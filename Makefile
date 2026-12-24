@@ -1,13 +1,13 @@
 # SIEM sur Microsoft Fabric : commandes locales (émulateur Kusto) et démos.
 # Le déploiement dans Fabric se fait avec le notebook dist/nb_soc_deploy.ipynb.
 
-.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator
+.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator apercu cas-delicats identite agents-ia retard innocent doublons format graphe dossier pilotage
 
 help:
 	@echo "Commandes :"
 	@echo "  make emulateur - démarre l'émulateur Kusto (Docker)"
 	@echo "  make donnees   - charge 24 h simulées et rejoue les règles"
-	@echo "  make tests     - contrôle des tableaux de bord et du notebook"
+	@echo "  make tests     - tuiles, modèle Power BI et notebook de déploiement"
 	@echo "  make notebooks - régénère les notebooks à importer dans Fabric"
 	@echo "  make alertes   - alertes par règle et technique MITRE"
 	@echo "  make qualite   - précision des règles et couverture kill chain"
@@ -27,6 +27,17 @@ help:
 	@echo "  make delais    - délai de détection par gravité"
 	@echo "  make planification - détections planifiées toutes les 5 min (rejouées)"
 	@echo "  make activator - alertes qui déclenchent un e-mail Activator"
+	@echo "  make identite - phishing par code d'appareil : le MFA ne suffit pas"
+	@echo "  make agents-ia - agent IA détourné et injections de prompt"
+	@echo "  make retard - une attaque livrée 45 min en retard"
+	@echo "  make innocent - l'attaquant qui fait accuser quelqu'un d'autre"
+	@echo "  make doublons - logs en double et pipeline relancé"
+	@echo "  make format - format de log changé : rejets et rejeu"
+	@echo "  make graphe - chemin d'attaque trouvé par un graphe KQL"
+	@echo "  make dossier - dossier d'enquête en JSON pour l'analyste ou l'agent"
+	@echo "  make pilotage - délais du SOC comparés aux objectifs"
+	@echo "  make cas-delicats - 17 tests de ce qui casse un SIEM"
+	@echo "  make apercu    - tableaux de bord dans le navigateur (local)"
 
 emulateur:
 	docker compose -f tests/docker-compose.yml up -d
@@ -93,3 +104,12 @@ planification:
 
 activator:
 	@python3 scripts/planification.py activator 2>/dev/null || python scripts/planification.py activator
+
+cas-delicats:
+	@python3 tests/test_cas_delicats.py 2>/dev/null || python tests/test_cas_delicats.py
+
+apercu:
+	python apercu/serve.py
+
+identite agents-ia retard innocent doublons format graphe dossier pilotage:
+	@python3 scripts/cas.py $@ 2>/dev/null || python scripts/cas.py $@

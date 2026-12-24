@@ -1,0 +1,116 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "0a0d540b9cd9566e8493",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 1240,
+    "height": 130,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Identity"
+                    }
+                  },
+                  "Property": "Connexions cloud"
+                }
+              },
+              "queryRef": "Identity.Connexions cloud",
+              "nativeQueryRef": "Connexions cloud"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Identity"
+                    }
+                  },
+                  "Property": "Demandes MFA refusées"
+                }
+              },
+              "queryRef": "Identity.Demandes MFA refusées",
+              "nativeQueryRef": "Demandes MFA refusées"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Appels aux agents IA"
+                }
+              },
+              "queryRef": "AiAgents.Appels aux agents IA",
+              "nativeQueryRef": "Appels aux agents IA"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Appels bloqués"
+                }
+              },
+              "queryRef": "AiAgents.Appels bloqués",
+              "nativeQueryRef": "Appels bloqués"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "AiAgents"
+                    }
+                  },
+                  "Property": "Mo sortis par les agents"
+                }
+              },
+              "queryRef": "AiAgents.Mo sortis par les agents",
+              "nativeQueryRef": "Mo sortis par les agents"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Indicateurs clés'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

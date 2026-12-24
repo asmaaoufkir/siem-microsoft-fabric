@@ -1,0 +1,129 @@
+table Alerts
+
+	measure 'Nb alertes' = COUNTROWS(Alerts)
+		formatString: #,##0
+
+	measure 'Alertes critiques' = CALCULATE([Nb alertes], Alerts[Severity] = "Critical")
+		formatString: #,##0
+
+	measure 'Alertes ouvertes' = CALCULATE([Nb alertes], Alerts[Status] <> "Closed")
+		formatString: #,##0
+
+	measure 'Délai de détection moyen (min)' = AVERAGE(Alerts[DetectionDelayMin])
+		formatString: #,##0.0
+
+	measure 'Techniques ATT&CK détectées' = DISTINCTCOUNT(Alerts[TechniqueId])
+		formatString: #,##0
+
+	column AlertId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: AlertId
+
+	column AlertTime
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: AlertTime
+
+	column AlertDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: AlertDate
+
+	column RuleId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RuleId
+
+	column RuleName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RuleName
+
+	column Severity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column RiskScore
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: RiskScore
+
+	column TechniqueId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TechniqueId
+
+	column TacticName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TacticName
+
+	column Entity
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Entity
+
+	column EntityType
+		dataType: string
+		summarizeBy: none
+		sourceColumn: EntityType
+
+	column SrcIpAddr
+		dataType: string
+		summarizeBy: none
+		sourceColumn: SrcIpAddr
+
+	column DvcHostname
+		dataType: string
+		summarizeBy: none
+		sourceColumn: DvcHostname
+
+	column FirstSeen
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: FirstSeen
+
+	column LastSeen
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: LastSeen
+
+	column EventCount
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: EventCount
+
+	column DetectionDelayMin
+		dataType: double
+		summarizeBy: none
+		sourceColumn: DetectionDelayMin
+
+	column Status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Status
+
+	column Analyst
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Analyst
+
+	column Verdict
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Verdict
+
+	column Evidence
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Evidence
+
+	partition Alerts = m
+		mode: directQuery
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "alerts_enriched()")
+				in
+				    Source

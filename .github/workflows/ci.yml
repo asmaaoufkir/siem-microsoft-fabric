@@ -1,0 +1,87 @@
+# À chaque modification : tout le SIEM est déployé sur l'émulateur Kusto, attaqué, puis mesuré.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detections:
+    name: Règles (tirage ${{ matrix.seed }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:            # tirages et heures de fin différents : le résultat ne doit pas dépendre du hasard
+          - {seed: 7, offset: 0}
+          - {seed: 33, offset: 7}
+          - {seed: 5, offset: 14}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Démarrer l'émulateur Kusto
+        run: |
+          docker compose -f tests/docker-compose.yml up -d
+          for i in $(seq 60); do
+            curl -sf -X POST http://127.0.0.1:8089/v1/rest/mgmt -H 'Content-Type: application/json' -d '{"csl":".show version"}' > /dev/null && exit 0
+            sleep 2
+          done
+          docker compose -f tests/docker-compose.yml logs; exit 1
+      - name: Précision >= 95 %, rappel >= 80 %, aucune ligne perdue
+        env: {SEED: "${{ matrix.seed }}", END_OFFSET_H: "${{ matrix.offset }}"}
+        run: python tests/test_siem.py -v
+
+  cas-delicats:
+    name: Cas délicats et tableaux de bord
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}        # le test de mise à jour relit le tag v1.0
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Démarrer l'émulateur Kusto
+        run: |
+          docker compose -f tests/docker-compose.yml up -d
+          for i in $(seq 60); do
+            curl -sf -X POST http://127.0.0.1:8089/v1/rest/mgmt -H 'Content-Type: application/json' -d '{"csl":".show version"}' > /dev/null && exit 0
+            sleep 2
+          done
+          docker compose -f tests/docker-compose.yml logs; exit 1
+      - run: python tests/test_cas_delicats.py
+      - name: Tuiles, modèle Power BI, schéma Git et notebook
+        run: |
+          python tests/test_siem.py
+          python tests/test_artifacts.py
+
+  livrables:
+    name: Fichiers générés et secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Les fichiers générés correspondent à leur source
+        run: |
+          python dashboard/build_dashboard.py
+          python powerbi/build_powerbi.py
+          python deploy/build_fabric_git.py
+          python deploy/build_notebooks.py
+          git diff --exit-code --stat
+      - name: Aucun secret ni adresse d'un vrai workspace
+        run: |
+          ! git grep -nIE '(password|secret|token)\s*[:=]\s*["'"'"'][A-Za-z0-9+/_-]{16,}|https://[a-z0-9-]+\.z[0-9]\.kusto\.fabric\.microsoft\.com|BEGIN (RSA |EC )?PRIVATE KEY' -- . ':!.github'
+      - name: parameter.yml valide pour fabric-cicd
+        run: |
+          pip install --quiet fabric-cicd==1.6.0
+          python deploy/validate_parameters.py

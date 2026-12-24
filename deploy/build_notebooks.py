@@ -24,7 +24,9 @@ def bundle() -> str:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(p for p in FILES if p.is_file()):
-            z.writestr(f.relative_to(ROOT).as_posix(), f.read_bytes())
+            # date fixe : le notebook généré est identique d'une machine à l'autre (vérifié par la CI)
+            entry = zipfile.ZipInfo(f.relative_to(ROOT).as_posix(), (2026, 1, 1, 0, 0, 0))
+            z.writestr(entry, f.read_bytes(), zipfile.ZIP_DEFLATED)
     return base64.b64encode(buf.getvalue()).decode()
 
 
@@ -41,7 +43,7 @@ def notebook(path: Path, cells: list[dict]) -> None:
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps({"cells": cells, "nbformat": 4, "nbformat_minor": 5, "metadata": {
         "language_info": {"name": "python"}, "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}},
-        indent=1, ensure_ascii=False), encoding="utf-8")
+        indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> None:

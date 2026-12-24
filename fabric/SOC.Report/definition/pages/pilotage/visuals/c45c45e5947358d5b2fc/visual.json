@@ -1,0 +1,186 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "c45c45e5947358d5b2fc",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 1240,
+    "height": 200,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "Priority"
+                }
+              },
+              "queryRef": "SocKpi.Priority",
+              "nativeQueryRef": "Priority"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "Severity"
+                }
+              },
+              "queryRef": "SocKpi.Severity",
+              "nativeQueryRef": "Severity"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "AlertCount"
+                }
+              },
+              "queryRef": "SocKpi.AlertCount",
+              "nativeQueryRef": "AlertCount"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "Closed"
+                }
+              },
+              "queryRef": "SocKpi.Closed",
+              "nativeQueryRef": "Closed"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "FalsePositives"
+                }
+              },
+              "queryRef": "SocKpi.FalsePositives",
+              "nativeQueryRef": "FalsePositives"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "MttdMin"
+                }
+              },
+              "queryRef": "SocKpi.MttdMin",
+              "nativeQueryRef": "MttdMin"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "MttaMin"
+                }
+              },
+              "queryRef": "SocKpi.MttaMin",
+              "nativeQueryRef": "MttaMin"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "AckTargetMin"
+                }
+              },
+              "queryRef": "SocKpi.AckTargetMin",
+              "nativeQueryRef": "AckTargetMin"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "SlaPct"
+                }
+              },
+              "queryRef": "SocKpi.SlaPct",
+              "nativeQueryRef": "SlaPct"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "SocKpi"
+                    }
+                  },
+                  "Property": "MttrMin"
+                }
+              },
+              "queryRef": "SocKpi.MttrMin",
+              "nativeQueryRef": "MttrMin"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Objectifs de service (prise en charge simulée, détection mesurée)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -1,0 +1,752 @@
+// Fichier généré par deploy/build_fabric_git.py : modifier kql/, pas ce fichier
+
+.create-merge table bronze_raw (CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)
+
+.create-or-alter table bronze_raw ingestion json mapping "bronze_json" '[{"column":"CollectedAt","path":"$.CollectedAt"},{"column":"SourceType","path":"$.SourceType"},{"column":"Raw","path":"$.Raw"},{"column":"Labels","path":"$.Labels"}]'
+
+.create-merge table SecurityEvents (TimeGenerated:datetime, CollectedAt:datetime, EventId:string, SourceType:string, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string, TechniqueId:string, TacticName:string, SrcCountry:string, DstCountry:string, Labels:dynamic, SessionId:string, AppName:string, AuthProtocol:string, ResultCode:string, ClockSkewSeconds:real, AdditionalFields:dynamic)
+
+.create-merge table parse_errors (CollectedAt:datetime, SourceType:string, Raw:string, ErrorType:string, Labels:dynamic)
+
+.create-merge table Alerts (AlertId:string, AlertTime:datetime, RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, TacticName:string, Entity:string, EntityType:string, SrcIpAddr:string, DvcHostname:string, FirstSeen:datetime, LastSeen:datetime, EventCount:long, Evidence:dynamic, EventIds:dynamic)
+
+.create-merge table AlertTriage (AlertId:string, UpdatedAt:datetime, Status:string, Analyst:string, Verdict:string, Comment:string)
+
+.create-merge table MitreTechniques (TechniqueId:string, TechniqueName:string, TacticId:string, TacticName:string, TacticOrder:int)
+
+.create-merge table Assets (Hostname:string, AssetRole:string, Criticality:int, Owner:string)
+
+.create-merge table ThreatIntel (Indicator:string, Feed:string, Confidence:string)
+
+.create-merge table Allowlist (RuleId:string, Entity:string, Reason:string, ExpiresAt:datetime)
+
+.create-merge table DetectionRules (RuleId:string, RuleName:string, Severity:string, RiskScore:int, TechniqueId:string, EntityType:string, SuppressionMinutes:int, Playbook:string)
+
+.create-merge table SlaTargets (Severity:string, Priority:string, AckMinutes:int, ResolveMinutes:int)
+
+.create-merge table SimTargets (RuleId:string, Scenario:string, Stage:string)
+
+.create-or-alter function with (folder='parsers') clean_ip(ip:string) {
+    case(ip in ("-", "::1", "127.0.0.1", "localhost"), "", ip startswith "::ffff:", substring(ip, 7), ip)
+}
+
+.create-or-alter function with (folder='parsers') is_public_ip(ip:string) {
+    case(isempty(ip), false,
+         isnotnull(parse_ipv4(ip)), not(ipv4_is_private(ip)),
+         ip has ":", not(ipv6_is_in_range(ip, "fc00::/7") or ipv6_is_in_range(ip, "fe80::/10")),
+         false)
+}
+
+.create-or-alter function with (folder='parsers') parse_sshd(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)) {
+    T
+    | where SourceType == "linux_sshd"
+    | extend m = extract_all(@"^(\S+) (\S+) sshd\[\d+\]: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(.*) from (\S+) port (\d+)(?: ssh2.*)?$", Raw)
+    | where isnotempty(m)
+    | extend g = m[0]
+    | project TimeGenerated = todatetime(tostring(g[0])), CollectedAt, SourceType, Labels,
+        EventProduct = "OpenSSH", EventCategory = "Authentication", ClassUid = int(3002), EventType = "Logon",
+        EventResult = iff(tostring(g[2]) == "Accepted", "Success", "Failure"),
+        DvcHostname = tostring(g[1]), TargetUsername = tostring(g[3]), SrcIpAddr = clean_ip(tostring(g[4])),
+        SrcPortNumber = toint(g[5]), DstPortNumber = int(22)
+}
+
+.create-or-alter function with (folder='parsers') parse_nginx(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic), format:string) {
+    T
+    | where SourceType == "nginx_access"
+    | extend line = iff(format == "v2", replace_regex(Raw, @" rt=[\d.]+$", ""), Raw)
+    | extend m = extract_all(@'^(\S+) - (\S+) \[([^\]]+)\] "(\S+) (.*?) HTTP/[\d.]+" (\d{3}) (\d+) "([^"]*)" "([^"]*)"$', line)
+    | where isnotempty(m)
+    | extend g = m[0]
+    | project TimeGenerated = todatetime(tostring(g[2])), CollectedAt, SourceType, Labels,
+        EventProduct = "nginx", EventCategory = "WebSession", ClassUid = int(4002), EventType = tostring(g[3]),
+        EventResult = iff(toint(g[5]) < 400, "Success", "Failure"),
+        SrcIpAddr = clean_ip(tostring(g[0])), Url = tostring(g[4]), HttpStatusCode = toint(g[5]), DstBytes = tolong(g[6]),
+        HttpReferrer = tostring(g[7]), HttpUserAgent = tostring(g[8]), DvcHostname = "web-prod-01"
+}
+
+.create-or-alter function with (folder='parsers') parse_windows(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)) {
+    T
+    | where SourceType == "windows_security"
+    | extend d = parse_json(Raw)
+    | extend code = toint(d.EventID), data = d.EventData
+    | where isnotnull(code)
+    | project TimeGenerated = todatetime(d.TimeCreated), CollectedAt, SourceType, Labels,
+        EventProduct = "Windows Security",
+        EventCategory = case(code in (4624, 4625, 4634, 4648), "Authentication", code == 4688, "ProcessEvent",
+                             code == 4720, "UserManagement", code == 4672, "Privilege", code == 1102, "AuditEvent", "Other"),
+        ClassUid = toint(case(code in (4624, 4625, 4634, 4648), 3002, code == 4688, 1007, code == 4720, 3001, code == 4672, 3003, code == 1102, 1008, 0)),
+        EventType = tostring(code),
+        EventResult = case(code == 4625, "Failure", code == 4624, "Success", "NA"),
+        SrcIpAddr = clean_ip(tostring(data.IpAddress)), LogonType = tostring(data.LogonType),
+        DvcHostname = tostring(d.Computer), DvcIpAddr = tostring(d.HostIp),
+        TargetUsername = tostring(data.TargetUserName), ActorUsername = tostring(data.SubjectUserName),
+        Process = tostring(data.NewProcessName), CommandLine = tostring(data.CommandLine),
+        AdditionalFields = iff(isnotempty(data.TargetServerName), bag_pack("target_server", data.TargetServerName), dynamic(null))
+}
+
+.create-or-alter function with (folder='parsers') parse_paloalto(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)) {
+    T
+    | where SourceType == "paloalto"
+    | extend f = split(Raw, ",")
+    | where array_length(f) == 14
+    | extend src = clean_ip(tostring(f[3])), dst = clean_ip(tostring(f[5]))
+    | project TimeGenerated = todatetime(tostring(f[0])), CollectedAt, SourceType, Labels,
+        EventProduct = "PAN-OS", EventCategory = "NetworkSession", ClassUid = int(4001), EventType = tostring(f[2]),
+        EventResult = iff(tostring(f[9]) in ("allow", "alert"), "Success", "Failure"),
+        SrcIpAddr = src, SrcPortNumber = toint(f[4]), DstIpAddr = dst, DstPortNumber = toint(f[6]),
+        DvcAction = tostring(f[9]), SrcBytes = tolong(f[11]), DstBytes = tolong(f[12]), AppName = tostring(f[7]),
+        ThreatCategory = iff(tostring(f[2]) in ("spyware", "vulnerability"), tostring(f[2]), ""),
+        NetworkDirection = iff(is_public_ip(dst) and not(is_public_ip(src)), "Outbound", "Inbound")
+}
+
+.create-or-alter function with (folder='parsers') parse_entra(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)) {
+    T
+    | where SourceType == "entra_id"
+    | extend d = parse_json(Raw)
+    | extend p = d.properties, signin = tostring(d.category) == "SignInLogs"
+    | where tostring(d.category) in ("SignInLogs", "AuditLogs")
+    | extend upn = tostring(iff(signin, p.userPrincipalName, p.initiatedBy.user.userPrincipalName))
+    | project TimeGenerated = todatetime(d['time']), CollectedAt, SourceType, Labels,
+        EventProduct = "Entra ID", EventCategory = iff(signin, "Authentication", "UserManagement"),
+        ClassUid = iff(signin, int(3002), int(3005)),
+        EventType = case(signin, "CloudSignIn", tostring(d.operationName) == "Consent to application", "OAuthConsent", tostring(d.operationName)),
+        EventResult = iff(tostring(d.resultType) in ("0", "Success"), "Success", "Failure"),
+        SrcIpAddr = clean_ip(tostring(d.callerIpAddress)),
+        TargetUsername = tolower(tostring(split(upn, "@")[0])),
+        SessionId = tostring(p.sessionId),
+        AppName = tostring(iff(signin, p.appDisplayName, p.targetResources[0].displayName)),
+        AuthProtocol = tostring(p.authenticationProtocol), ResultCode = tostring(d.resultType),
+        AdditionalFields = bag_pack("upn", upn, "compliant_device", p.deviceDetail.isCompliant,
+                                    "permissions", p.targetResources[0].permissions, "publisher_verified", p.targetResources[0].publisherVerified)
+}
+
+.create-or-alter function with (folder='parsers') parse_ai_gateway(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic)) {
+    T
+    | where SourceType == "ai_gateway"
+    | extend d = parse_json(Raw)
+    | where tostring(d.event) in ("prompt", "tool_call")
+    | project TimeGenerated = todatetime(d.ts), CollectedAt, SourceType, Labels,
+        EventProduct = "AI Gateway", EventCategory = "AiActivity", ClassUid = int(6003), EventType = tostring(d.event),
+        EventResult = iff(tostring(d.action) == "block", "Failure", "Success"), DvcAction = tostring(d.action),
+        SrcIpAddr = clean_ip(tostring(d.src_ip)), TargetUsername = tostring(d.user), SessionId = tostring(d.session),
+        AppName = tostring(d.agent), ThreatCategory = tostring(d.guardrail), SrcBytes = tolong(d.bytes_out),
+        AdditionalFields = bag_pack("tool", d.tool, "model", d.model, "tokens_in", d.tokens_in, "tokens_out", d.tokens_out, "prompt_sha256", d.prompt_sha256)
+}
+
+.create-or-alter function with (folder='parsers') normalize_lines(T:(CollectedAt:datetime, SourceType:string, Raw:string, Labels:dynamic), nginx_format:string) {
+    union
+        (datatable(TimeGenerated:datetime, CollectedAt:datetime, SourceType:string, Labels:dynamic, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string, SessionId:string, AppName:string, AuthProtocol:string, ResultCode:string, AdditionalFields:dynamic)[]),
+        parse_sshd(T), parse_nginx(T, nginx_format), parse_windows(T), parse_paloalto(T), parse_entra(T), parse_ai_gateway(T)
+    // Horloge fausse : un événement daté dans le futur sortirait des fenêtres de détection.
+    // Au-delà de 5 min d'avance, l'heure de collecte fait foi et l'écart est conservé.
+    | extend SourceTime = TimeGenerated, ClockSkewSeconds = round((TimeGenerated - CollectedAt) / 1s, 1)
+    | extend TimeGenerated = iff(isnull(TimeGenerated) or ClockSkewSeconds > 300, CollectedAt, TimeGenerated)
+    | extend TechniqueId = case(
+        EventType == "1102", "T1685.005",
+        CommandLine matches regex @"(?i)(set-mppreference.*-disable|auditpol.*/clear|(sc|net)(\.exe)?\s+stop\s+(windefend|sense|eventlog))", "T1685",
+        Process =~ "powershell.exe" and CommandLine matches regex @"(?i)(-enc|invoke-expression|\biex\b|downloadstring|bypass)", "T1059.001",
+        Process in~ ("mshta.exe", "rundll32.exe", "regsvr32.exe") and CommandLine matches regex @"(?i)(https?:|javascript:|scrobj)", "T1218",
+        Process =~ "certutil.exe" and CommandLine has "urlcache", "T1105",
+        CommandLine matches regex @"(?i)(whoami|net(\.exe)?\s+(user|group|localgroup)|nltest|systeminfo)", "T1087",
+        EventType == "4624" and LogonType in ("3", "10") and is_public_ip(SrcIpAddr), "T1133",
+        EventType == "4720", "T1136.001",
+        EventType == "4648", "T1078",
+        ResultCode == "500121", "T1621",
+        AuthProtocol =~ "deviceCode" and EventResult == "Success", "T1528",
+        EventType == "OAuthConsent", "T1528",
+        EventCategory == "Authentication" and EventResult == "Failure", "T1110",
+        SourceType == "ai_gateway" and ThreatCategory == "prompt_injection", "AML.T0051",
+        SourceType == "ai_gateway" and ThreatCategory == "jailbreak", "AML.T0054",
+        Url matches regex @"(?i)(union.*select|or\s+1=1|'\s*or\s*'|sleep\(|information_schema)", "T1190",
+        Url matches regex @"(?i)(<script|javascript:|onerror=|onload=|alert\()", "T1059.007",
+        Url matches regex @"(?i)(\.\./|\.\.%2f|%2e%2e)", "T1083",
+        HttpUserAgent matches regex @"(?i)(sqlmap|nikto|nmap|masscan|wpscan|nuclei|gobuster)", "T1595.002",
+        ThreatCategory == "vulnerability", "T1190",
+        ThreatCategory == "spyware", "T1071.001",
+        NetworkDirection == "Outbound" and SrcBytes > 50000000, "T1041",
+        "")
+    | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticName) on TechniqueId
+    | extend src_geo = geo_info_from_ip_address(SrcIpAddr), dst_geo = geo_info_from_ip_address(DstIpAddr)
+    | project TimeGenerated, CollectedAt,
+        EventId = hash_sha256(strcat(SourceType, "|", tostring(SourceTime), "|", SrcIpAddr, "|", tostring(SrcPortNumber), "|", DstIpAddr, "|", DvcHostname, "|", EventType, "|", TargetUsername, "|", CommandLine, "|", Url, "|", HttpUserAgent, "|", SessionId, "|", ResultCode, "|", AppName)),
+        SourceType, EventProduct, EventCategory, ClassUid, EventType, EventResult, SrcIpAddr, SrcPortNumber, DstIpAddr, DstPortNumber, NetworkDirection, SrcBytes, DstBytes, DvcHostname, DvcIpAddr, TargetUsername, ActorUsername, LogonType, Process, CommandLine, Url, HttpStatusCode, HttpUserAgent, HttpReferrer, DvcAction, ThreatCategory, TechniqueId, TacticName,
+        SrcCountry = tostring(src_geo.country), DstCountry = tostring(dst_geo.country), Labels,
+        SessionId, AppName, AuthProtocol, ResultCode, ClockSkewSeconds, AdditionalFields
+}
+
+.create-or-alter function with (folder='parsers') parse_events() {
+    normalize_lines((bronze_raw | project CollectedAt, SourceType, Raw, Labels), "v1")
+}
+
+.create-or-alter function with (folder='parsers') parse_failures() {
+    bronze_raw
+    | extend ok = case(
+        SourceType == "linux_sshd", Raw matches regex @"^\S+ \S+ sshd\[\d+\]: (Failed|Accepted) (password|publickey) for .* from \S+ port \d+( ssh2.*)?$",
+        SourceType == "nginx_access", Raw matches regex @'^\S+ - \S+ \[[^\]]+\] "\S+ .*? HTTP/[\d.]+" \d{3} \d+ "[^"]*" "[^"]*"$',
+        SourceType == "windows_security", isnotnull(toint(parse_json(Raw).EventID)),
+        SourceType == "paloalto", array_length(split(Raw, ",")) == 14,
+        SourceType == "entra_id", tostring(parse_json(Raw).category) in ("SignInLogs", "AuditLogs"),
+        SourceType == "ai_gateway", tostring(parse_json(Raw).event) in ("prompt", "tool_call"),
+        false)
+    | where not(ok)
+    | project CollectedAt, SourceType, Raw, ErrorType = iff(SourceType in ("linux_sshd", "nginx_access", "windows_security", "paloalto", "entra_id", "ai_gateway"), "parse_failure", "unknown_source"), Labels
+}
+
+.create-or-alter function with (folder='parsers') reparse_rejects(s:datetime, e:datetime) {
+    normalize_lines((parse_errors | where CollectedAt between (s .. e) | project CollectedAt, SourceType, Raw, Labels), "v2")
+    | join kind=leftanti (SecurityEvents | where TimeGenerated between (s - 1h .. e + 1h) | project EventId) on EventId
+}
+
+.alter table SecurityEvents policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_events()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+
+.alter table parse_errors policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_failures()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+
+.create-or-alter function with (folder='detections') arrived(s:datetime, e:datetime) {
+    SecurityEvents
+    | where CollectedAt between (s .. e) and TimeGenerated between (s - 1d .. e + 5m)
+}
+
+.create-or-alter function with (folder='detections') dedup(T:(EventId:string)) {
+    T | summarize take_any(*) by EventId
+}
+
+.create-or-alter function with (folder='detections') host_by_ip(e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (e - 1d .. e) and isnotempty(DvcIpAddr)
+    | summarize arg_max(TimeGenerated, DvcHostname) by DvcIpAddr
+    | project SrcIpAddr = DvcIpAddr, Host = DvcHostname
+}
+
+.create-or-alter function with (folder='detections') known_countries(s:datetime, e:datetime) {
+    let cleared = AlertTriage | summarize arg_max(UpdatedAt, Verdict) by AlertId | where Verdict == "FalsePositive" | project AlertId;
+    let suspicious = Alerts | where AlertTime between (e - 14d .. e) and isnotempty(SrcIpAddr) and RuleId in ("R01", "R02", "R10", "R11", "R12", "R13", "R14") | join kind=leftanti cleared on AlertId | distinct SrcIpAddr;
+    SecurityEvents
+    | where TimeGenerated between (e - 14d .. s) and EventResult == "Success" and isnotempty(SrcCountry) and SrcIpAddr !in (suspicious)
+    | summarize countries = make_set(SrcCountry) by TargetUsername
+}
+
+.create-or-alter function with (folder='detections') det_R01(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventCategory == "Authentication" and EventResult == "Failure" and isnotempty(SrcIpAddr)
+    | summarize EventCount = count_distinct(EventId), accounts = dcount(TargetUsername), hosts = make_set_if(DvcHostname, isnotempty(DvcHostname), 10), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 2000) by SrcIpAddr
+    | where EventCount >= 20
+    | project RuleId = "R01", Entity = SrcIpAddr, SrcIpAddr, DvcHostname = tostring(hosts[0]), FirstSeen, LastSeen, EventCount, Evidence = bag_pack("accounts", accounts, "hosts", hosts), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R02(s:datetime, e:datetime) {
+    let auth = materialize(arrived(s, e) | where EventCategory == "Authentication" and isnotempty(SrcIpAddr));
+    let failing = auth | where EventResult == "Failure" | summarize failures = count_distinct(EventId), FirstSeen = min(TimeGenerated) by SrcIpAddr | where failures >= 10;
+    auth
+    | where EventResult == "Success"
+    | join kind=inner failing on SrcIpAddr
+    | where TimeGenerated > FirstSeen
+    | summarize EventCount = count_distinct(EventId), failures = max(failures), users = make_set(TargetUsername, 10), hosts = make_set(DvcHostname, 10), FirstSeen = min(FirstSeen), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 100) by SrcIpAddr
+    | project RuleId = "R02", Entity = SrcIpAddr, SrcIpAddr, DvcHostname = tostring(hosts[0]), FirstSeen, LastSeen, EventCount, Evidence = bag_pack("failures", failures, "logged_on_as", users), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R03(s:datetime, e:datetime) {
+    let win = materialize(arrived(s, e) | where EventType in ("4648", "4672"));
+    // le privilège doit être accordé au compte dont les identifiants viennent d'être utilisés
+    win
+    | where EventType == "4648"
+    | project DvcHostname, Account = TargetUsername, User = ActorUsername, T0 = TimeGenerated, Id0 = EventId
+    | join kind=inner (win | where EventType == "4672" | project DvcHostname, Account = ActorUsername, T1 = TimeGenerated, Id1 = EventId) on DvcHostname, Account
+    | where T1 between (T0 .. T0 + 5m)
+    | mv-expand Id = pack_array(Id0, Id1) to typeof(string)
+    | summarize EventCount = count_distinct(Id), accounts = make_set(Account, 10), used_by = make_set(User, 10), FirstSeen = min(T0), LastSeen = max(T1), EventIds = make_set(Id, 200) by DvcHostname
+    | project RuleId = "R03", Entity = DvcHostname, SrcIpAddr = "", DvcHostname, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("privileged_accounts", accounts, "used_by", used_by), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R04(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventCategory == "NetworkSession" and NetworkDirection == "Outbound"
+    | invoke dedup()
+    | summarize EventCount = count(), active = dcount(bin(TimeGenerated, 1m), 4), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), bytes_out = sum(SrcBytes), EventIds = make_list(EventId, 2000) by SrcIpAddr, DstIpAddr
+    | extend span_min = datetime_diff('minute', LastSeen, FirstSeen) + 1, interval_s = datetime_diff('second', LastSeen, FirstSeen) / (EventCount - 1.0)
+    | where EventCount >= 8 and interval_s <= 300 and 100.0 * active / span_min >= 50
+    | lookup kind=leftouter host_by_ip(e) on SrcIpAddr
+    | project RuleId = "R04", Entity = strcat(SrcIpAddr, " -> ", DstIpAddr), SrcIpAddr, DvcHostname = Host, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("c2", DstIpAddr, "avg_interval_s", round(interval_s, 1), "bytes_out", bytes_out), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R05(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where isnotempty(TacticName) and SourceType == "windows_security"
+    | summarize EventCount = count_distinct(EventId), tactics = make_set(TacticName), techniques = make_set(TechniqueId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 2000) by DvcHostname
+    | where array_length(tactics) >= 3
+    | project RuleId = "R05", Entity = DvcHostname, SrcIpAddr = "", DvcHostname, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("tactics", tactics, "techniques", techniques), EventIds
+}
+
+.create-or-alter function with (folder='detections') web_requests_decoded(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventCategory == "WebSession"
+    | extend raw = tolower(strcat(Url, " ", HttpUserAgent, " ", HttpReferrer))
+    | extend req = url_decode(raw)
+    | extend req = replace_regex(req, @"\$\{(?:lower|upper):(.)\}", @"\1")
+    | extend req = replace_regex(req, @"\$\{[^}${]{0,10}:-([^}]*)\}", @"\1")
+}
+
+.create-or-alter function with (folder='detections') det_cve(rule:string, pattern:string, s:datetime, e:datetime) {
+    web_requests_decoded(s, e)
+    | where req matches regex pattern
+    | summarize EventCount = count_distinct(EventId), example = take_any(Url), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 500) by SrcIpAddr
+    | project RuleId = rule, Entity = SrcIpAddr, SrcIpAddr, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("example_url", example), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R21(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventCategory == "WebSession" and isnotempty(TechniqueId)
+    | summarize EventCount = count_distinct(EventId), techniques = make_set(TechniqueId), urls = make_set(Url, 5), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 500) by SrcIpAddr
+    | where EventCount >= 15
+    | project RuleId = "R21", Entity = SrcIpAddr, SrcIpAddr, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("techniques", techniques, "examples", urls), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R09(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where NetworkDirection == "Outbound" and SrcBytes > 50000000
+    | invoke dedup()
+    | summarize EventCount = count(), bytes_out = sum(SrcBytes), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_list(EventId, 500) by SrcIpAddr, DstIpAddr
+    | lookup kind=leftouter host_by_ip(e) on SrcIpAddr
+    | project RuleId = "R09", Entity = strcat(SrcIpAddr, " -> ", DstIpAddr), SrcIpAddr, DvcHostname = Host, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("destination", DstIpAddr, "bytes_out", bytes_out), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R10(s:datetime, e:datetime) {
+    let entry = arrived(s, e) | where TechniqueId == "T1133" | summarize entry_time = min(TimeGenerated), attacker = take_any(SrcIpAddr) by DvcHostname;
+    arrived(s, e)
+    | where EventType == "4720"
+    | join kind=inner entry on DvcHostname
+    | where TimeGenerated > entry_time
+    | summarize EventCount = count_distinct(EventId), created = make_set(TargetUsername, 10), FirstSeen = min(entry_time), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 100) by DvcHostname, attacker
+    | project RuleId = "R10", Entity = DvcHostname, SrcIpAddr = attacker, DvcHostname, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("accounts_created", created), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R11(s:datetime, e:datetime) {
+    arrived(s, e)
+    | extend indicator = iff(NetworkDirection == "Outbound", DstIpAddr, SrcIpAddr)
+    | join kind=inner (ThreatIntel | where Confidence in ("High", "Medium") | summarize arg_max(Confidence, Feed) by Indicator) on $left.indicator == $right.Indicator
+    | summarize EventCount = count_distinct(EventId), sources = make_set(SourceType), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), hosts = make_set(DvcHostname, 10), EventIds = make_set(EventId, 500) by indicator, Feed
+    | project RuleId = "R11", Entity = indicator, SrcIpAddr = indicator, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("feed", Feed, "sources", sources, "hosts", hosts), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R12(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventCategory == "Authentication" and EventResult == "Success" and isnotempty(SrcCountry)
+    | join kind=inner known_countries(s, e) on TargetUsername
+    | where not(set_has_element(countries, SrcCountry))
+    | summarize EventCount = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), host = take_any(DvcHostname), EventIds = make_set(EventId, 100) by TargetUsername, SrcCountry
+    | project RuleId = "R12", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = host, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("new_country", SrcCountry), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R13(s:datetime, e:datetime) {
+    let signins = materialize(arrived(s, e) | where SourceType == "entra_id" and EventCategory == "Authentication");
+    let denied = signins | where ResultCode == "500121" | summarize denials = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastDenied = max(TimeGenerated), DeniedIds = make_set(EventId, 500) by TargetUsername, SrcCountry | where denials >= 5;
+    signins
+    | where EventResult == "Success"
+    | join kind=inner denied on TargetUsername, SrcCountry
+    | where TimeGenerated between (FirstSeen .. LastDenied + 15m)
+    | summarize LastSeen = max(TimeGenerated), denials = take_any(denials), FirstSeen = take_any(FirstSeen), ip = take_any(SrcIpAddr), DeniedIds = take_any(DeniedIds), OkIds = make_set(EventId, 20) by TargetUsername
+    | project RuleId = "R13", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = "", FirstSeen, LastSeen, EventCount = denials + array_length(OkIds), Evidence = bag_pack("mfa_denied", denials, "accepted_from", ip), EventIds = array_concat(DeniedIds, OkIds)
+}
+
+.create-or-alter function with (folder='detections') det_R14(s:datetime, e:datetime) {
+    let known = materialize(known_countries(s, e));
+    let org = toscalar(known | mv-expand c = countries to typeof(string) | summarize make_set(c));
+    arrived(s, e)
+    | where AuthProtocol =~ "deviceCode" and EventResult == "Success"
+    | join kind=leftouter known on TargetUsername
+    | where array_length(org) > 0 and not(set_has_element(coalesce(countries, org), SrcCountry))
+    | summarize EventCount = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), country = take_any(SrcCountry), apps = make_set(AppName, 10), EventIds = make_set(EventId, 100) by TargetUsername
+    | project RuleId = "R14", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("country", country, "apps", apps), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R15(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where SourceType == "entra_id" and EventResult == "Success" and isnotempty(SessionId) and isnotempty(SrcCountry)
+    | summarize EventCount = count_distinct(EventId), user = take_any(TargetUsername), countries = make_set(SrcCountry), ips = make_set(SrcIpAddr, 10), FirstSeen = min(TimeGenerated), arg_max(TimeGenerated, SrcIpAddr), EventIds = make_set(EventId, 200) by SessionId
+    | where array_length(countries) >= 2
+    | project RuleId = "R15", Entity = user, SrcIpAddr, DvcHostname = "", FirstSeen, LastSeen = TimeGenerated, EventCount, Evidence = bag_pack("countries", countries, "ips", ips), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R16(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where EventType == "OAuthConsent" and EventResult == "Success"
+    | extend permissions = tostring(AdditionalFields.permissions), verified = tobool(AdditionalFields.publisher_verified)
+    | where verified != true and permissions matches regex @"(?i)(Mail\.(Read|Send)|Files\.Read(Write)?\.All|Directory\.ReadWrite|full_access_as_user)"
+    | summarize EventCount = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), apps = make_set(AppName, 10), scopes = take_any(permissions), EventIds = make_set(EventId, 50) by TargetUsername
+    | project RuleId = "R16", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("apps", apps, "permissions", scopes), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R17(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where SourceType == "ai_gateway" and ThreatCategory in ("prompt_injection", "jailbreak")
+    | summarize EventCount = count_distinct(EventId), agents = make_set(AppName, 10), kinds = make_set(ThreatCategory), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), EventIds = make_set(EventId, 200) by TargetUsername
+    | where EventCount >= 3
+    | project RuleId = "R17", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("agents", agents, "guardrails", kinds), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R18(s:datetime, e:datetime) {
+    let normal = SecurityEvents | where TimeGenerated between (e - 14d .. s) and SourceType == "ai_gateway" and EventType == "tool_call" | summarize P95 = percentile(SrcBytes, 95) by AppName;
+    arrived(s, e)
+    | where SourceType == "ai_gateway" and EventType == "tool_call" and SrcBytes > 5000000
+    | invoke dedup()
+    | lookup kind=leftouter normal on AppName
+    | where isnull(P95) or SrcBytes > 10 * P95
+    | summarize EventCount = count(), bytes_out = sum(SrcBytes), usual = round(max(P95)), agents = make_set(AppName, 5), tools = make_set(tostring(AdditionalFields.tool), 10), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), EventIds = make_list(EventId, 200) by TargetUsername
+    | project RuleId = "R18", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = "", FirstSeen, LastSeen, EventCount, Evidence = bag_pack("agents", agents, "tools", tools, "bytes_out", bytes_out, "usual_p95_bytes", usual), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R19(s:datetime, e:datetime) {
+    arrived(s, e)
+    | where TechniqueId in ("T1685", "T1685.005")
+    | summarize EventCount = count_distinct(EventId), who = make_set(coalesce(ActorUsername, TargetUsername), 5), what = make_set(coalesce(CommandLine, "Journal de sécurité effacé (1102)"), 5), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 50) by DvcHostname
+    | project RuleId = "R19", Entity = DvcHostname, SrcIpAddr = "", DvcHostname, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("accounts", who, "actions", what), EventIds
+}
+
+.create-or-alter function with (folder='detections') det_R20(s:datetime, e:datetime) {
+    let day = SecurityEvents | where CollectedAt between (e - 1d .. e);
+    let rate = day | summarize n = count() by SourceType, h = bin(CollectedAt, 1h) | summarize LowHourly = percentile(n, 25), hours = count() by SourceType | where hours >= 12;
+    let last_seen = day | summarize arg_max(CollectedAt, EventId) by SourceType | project SourceType, LastEvent = CollectedAt, LastId = EventId;
+    let rejects = parse_errors | where CollectedAt between (e - 3h .. e) | summarize Rejected = count(), LastReject = max(CollectedAt) by SourceType;
+    let alive = toscalar(last_seen | summarize countif(LastEvent > e - 10m));
+    last_seen
+    | where alive > 0
+    | lookup kind=inner rate on SourceType
+    | extend silent_min = datetime_diff('second', e, LastEvent) / 60.0
+    | extend expected = round(LowHourly * silent_min / 60.0, 1)
+    | where expected >= 10
+    | lookup kind=leftouter rejects on SourceType
+    | extend cause = iff(LastReject > LastEvent, "logs reçus mais illisibles : format changé ?", "plus aucun log reçu")
+    | project RuleId = "R20", Entity = SourceType, SrcIpAddr = "", DvcHostname = "", FirstSeen = LastEvent, LastSeen = e, EventCount = long(0), Evidence = bag_pack("cause", cause, "silent_minutes", round(silent_min), "expected_events", expected, "last_event_id", LastId), EventIds = dynamic([])
+}
+
+.create-or-alter function with (folder='detections') detect_all(asOf:datetime) {
+    union
+        det_R01(asOf - 16m, asOf),
+        det_R02(asOf - 61m, asOf),
+        det_R03(asOf - 31m, asOf),
+        det_R04(asOf - 61m, asOf),
+        det_R05(asOf - 2h, asOf),
+        det_cve("R06", @"\$\{jndi:", asOf - 16m, asOf),
+        det_cve("R07", @"class\.module\.classloader", asOf - 16m, asOf),
+        det_cve("R08", @"\(\) *\{ *[^}]*;? *\} *;", asOf - 16m, asOf),
+        det_R09(asOf - 31m, asOf),
+        det_R10(asOf - 2h, asOf),
+        det_R11(asOf - 16m, asOf),
+        det_R12(asOf - 61m, asOf),
+        det_R13(asOf - 61m, asOf),
+        det_R14(asOf - 31m, asOf),
+        det_R15(asOf - 2h, asOf),
+        det_R16(asOf - 31m, asOf),
+        det_R17(asOf - 31m, asOf),
+        det_R18(asOf - 31m, asOf),
+        det_R19(asOf - 31m, asOf),
+        det_R20(asOf - 31m, asOf),
+        det_R21(asOf - 16m, asOf)
+}
+
+.create-or-alter function with (folder='detections') new_alerts(asOf:datetime) {
+    let recent = Alerts | where AlertTime between (asOf - 2d .. asOf) | summarize Previous = max(AlertTime) by RuleId, Entity;
+    detect_all(asOf)
+    | join kind=leftanti (Allowlist | where ExpiresAt > asOf) on RuleId, Entity
+    | lookup kind=inner (DetectionRules | project-away Playbook) on RuleId
+    | lookup kind=leftouter recent on RuleId, Entity
+    | where isnull(Previous) or asOf - Previous > SuppressionMinutes * 1m
+    | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticName) on TechniqueId
+    | project AlertId = hash_sha256(strcat(RuleId, "|", Entity, "|", tostring(asOf))), AlertTime = asOf, RuleId, RuleName, Severity, RiskScore, TechniqueId, TacticName, Entity, EntityType, SrcIpAddr, DvcHostname, FirstSeen, LastSeen, EventCount, Evidence, EventIds
+}
+
+.create-or-alter materialized-view mv_events_hourly on table SecurityEvents { SecurityEvents | summarize Events = count() by Hour = bin(TimeGenerated, 1h), SourceType, EventCategory, EventResult, SrcCountry, TechniqueId }
+
+.create-or-alter function with (folder='gold') alerts_enriched() {
+    let triage = AlertTriage | summarize arg_max(UpdatedAt, Status, Analyst, Verdict) by AlertId;
+    Alerts
+    | lookup kind=leftouter triage on AlertId
+    | extend Status = iff(isempty(Status), "New", Status), DetectionDelayMin = round(datetime_diff('second', AlertTime, FirstSeen) / 60.0, 1), AlertDate = startofday(AlertTime)
+    | project AlertId, AlertTime, AlertDate, RuleId, RuleName, Severity, RiskScore, TechniqueId, TacticName, Entity, EntityType, SrcIpAddr, DvcHostname, FirstSeen, LastSeen, EventCount, DetectionDelayMin, Status, Analyst, Verdict, Evidence = tostring(Evidence)
+}
+
+.create-or-alter function with (folder='gold') incidents() {
+    let ip_host = Alerts | where isnotempty(SrcIpAddr) and isnotempty(DvcHostname) | summarize arg_max(RiskScore, DvcHostname) by SrcIpAddr | project SrcIpAddr, LinkedHost = DvcHostname;
+    Alerts
+    | lookup kind=leftouter ip_host on SrcIpAddr
+    | extend IncidentEntity = coalesce(DvcHostname, LinkedHost, SrcIpAddr, Entity)
+    | summarize FirstSeen = min(FirstSeen), LastSeen = max(LastSeen), AlertCount = count(), Rules = strcat_array(make_set(RuleId), ", "), Tactics = dcount(TacticName), Critical = countif(Severity == "Critical"), High = countif(Severity == "High") by IncidentEntity, IncidentDate = startofday(FirstSeen)
+    | extend Severity = case(Critical > 0 or Tactics >= 4, "Critical", High > 0, "High", "Medium")
+    | extend IncidentId = substring(hash_sha256(strcat(IncidentEntity, "|", tostring(IncidentDate))), 0, 10)
+    | lookup kind=leftouter (Assets | project IncidentEntity = Hostname, AssetRole, Criticality) on IncidentEntity
+    | project IncidentId, IncidentDate, IncidentEntity, Severity, AlertCount, Tactics, Rules, FirstSeen, LastSeen, AssetRole, Criticality
+}
+
+.create-or-alter function with (folder='gold') entity_risk(lookback:timespan) {
+    Alerts
+    | where AlertTime > ago(lookback)
+    | extend Entity = coalesce(DvcHostname, SrcIpAddr, Entity)
+    | summarize RiskScore = max(RiskScore), Tactics = dcount(TacticName), Alerts = count() by Entity, RuleId
+    | summarize Base = sum(RiskScore), Rules = count(), Tactics = max(Tactics), Alerts = sum(Alerts) by Entity
+    | lookup kind=leftouter (Assets | project Entity = Hostname, Criticality, AssetRole) on Entity
+    | extend Criticality = coalesce(Criticality, 1)
+    | extend RiskIndex = round(Base * (1 + (Criticality - 1) * 0.25), 0)
+    | extend RiskLevel = case(RiskIndex >= 300, "Critical", RiskIndex >= 150, "High", RiskIndex >= 70, "Medium", "Low")
+    | project Entity, RiskIndex, RiskLevel, Rules, Alerts, Criticality, AssetRole
+}
+
+.create-or-alter function with (folder='gold') events_hourly() {
+    // le nom de la vue (et non materialized_view()) inclut les lignes pas encore matérialisées
+    mv_events_hourly
+    | extend EventDate = startofday(Hour)
+    | project Hour, EventDate, SourceType, EventCategory, EventResult, SrcCountry, TechniqueId, Events
+}
+
+.create-or-alter function with (folder='gold') identity_hourly() {
+    SecurityEvents
+    | where SourceType == "entra_id"
+    | summarize SignIns = dcount(EventId) by Hour = bin(TimeGenerated, 1h), SrcCountry = iff(isempty(SrcCountry), "inconnu", SrcCountry), AppName,
+        Outcome = case(EventType == "OAuthConsent", "Consentement OAuth", ResultCode == "0", "Réussie", ResultCode == "500121", "MFA refusé", "Mot de passe faux")
+    | extend EventDate = startofday(Hour)
+}
+
+.create-or-alter function with (folder='gold') ai_hourly() {
+    SecurityEvents
+    | where SourceType == "ai_gateway"
+    | invoke dedup()
+    | summarize Calls = count(), Blocked = countif(EventResult == "Failure"), OutMB = round(sum(SrcBytes) / 1048576.0, 2) by Hour = bin(TimeGenerated, 1h), Agent = AppName
+    | extend EventDate = startofday(Hour)
+}
+
+.create-or-alter function with (folder='gold') events_pseudonymized() {
+    let mask = (u:string) { iff(isempty(u), "", strcat("u-", substring(hash_sha256(strcat("soc-fabric|", tolower(u))), 0, 10))) };
+    SecurityEvents
+    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, TechniqueId, TacticName, SrcCountry, DstCountry, DvcHostname,
+        Account = mask(TargetUsername), SrcNetwork = coalesce(format_ipv4_mask(SrcIpAddr, 24), iff(SrcIpAddr has ":", "ipv6", ""))
+}
+
+.create-or-alter function with (folder='gold') soc_metrics() {
+    let steps = AlertTriage | summarize AckAt = minif(UpdatedAt, Status == "InProgress"), ClosedAt = maxif(UpdatedAt, Status == "Closed"), arg_max(UpdatedAt, Verdict) by AlertId;
+    Alerts
+    | lookup kind=leftouter steps on AlertId
+    | lookup kind=leftouter SlaTargets on Severity
+    | extend DetectMin = datetime_diff('second', AlertTime, FirstSeen) / 60.0, AckMin = datetime_diff('second', AckAt, AlertTime) / 60.0, ResolveMin = datetime_diff('second', ClosedAt, AlertTime) / 60.0
+    | summarize AlertCount = count(), Acked = countif(isnotnull(AckAt)), Closed = countif(isnotnull(ClosedAt)), FalsePositives = countif(Verdict == "FalsePositive"),
+        MttdMin = round(avg(DetectMin), 1), MttaMin = round(avg(AckMin), 1), MttrMin = round(avg(ResolveMin), 1),
+        AckInTime = countif(AckMin <= AckMinutes), AckTargetMin = take_any(AckMinutes) by Severity, Priority
+    | extend SlaPct = iff(Acked == 0, real(null), round(100.0 * AckInTime / Acked, 0))
+    | project Priority, Severity, AlertCount, Acked, Closed, FalsePositives, MttdMin, MttaMin, AckTargetMin, SlaPct, MttrMin
+}
+
+.create-or-alter function with (folder='simulation') simulate_triage(asOf:datetime) {
+    let todo = Alerts | where AlertTime < asOf - 3h | join kind=leftanti AlertTriage on AlertId
+        | extend r1 = hash(AlertId, 100), r2 = hash(strcat(AlertId, "b"), 100), r3 = hash(strcat(AlertId, "c"), 3);
+    let truth = Alerts | mv-expand EventId = EventIds to typeof(string) | join kind=inner (SecurityEvents | where tostring(Labels.ground_truth) == "malicious" | project EventId) on EventId | distinct AlertId | extend Real = true;
+    let base = todo | lookup kind=leftouter truth on AlertId
+        | extend AckMin = case(Severity == "Critical", 3 + r1 / 6, Severity == "High", 8 + r1 / 2, 20 + r1 * 3), FixMin = 30 + r2;
+    union
+        (base | project AlertId, UpdatedAt = AlertTime + AckMin * 1m, Status = "InProgress", Analyst = strcat("analyste-", r3 + 1), Verdict = "", Comment = "Prise en charge (simulée)"),
+        (base | project AlertId, UpdatedAt = AlertTime + (AckMin + FixMin) * 1m, Status = "Closed", Analyst = strcat("analyste-", r3 + 1), Verdict = iff(Real == true or RuleId == "R20", "TruePositive", "FalsePositive"), Comment = "Clôture (simulée)")
+}
+
+.create-or-alter function with (folder='hunting') signals(s:datetime, e:datetime) {
+    SecurityEvents | where TimeGenerated between (s .. e) and isnotempty(TechniqueId)
+}
+
+.create-or-alter function with (folder='hunting') attackers(s:datetime, e:datetime) {
+    let accused = Alerts | where RuleId in ("R01", "R02", "R11", "R12") and isnotempty(SrcIpAddr) | distinct SrcIpAddr;
+    let usual = SecurityEvents | where TimeGenerated between (e - 14d .. e) and EventCategory == "Authentication" and EventResult == "Success"
+        | summarize Hours = dcount(bin(TimeGenerated, 1h), 2) by SrcIpAddr | where Hours >= 6 and SrcIpAddr !in (accused) | project SrcIpAddr;
+    signals(s, e)
+    | where is_public_ip(SrcIpAddr) and SrcIpAddr !in (usual)
+    | summarize Signals = count_distinct(EventId), Sources = dcount(SourceType), Tactics = dcount(TacticName), Techniques = strcat_array(array_sort_asc(make_set(TechniqueId)), ", "),
+        Foothold = countif(TechniqueId == "T1133" or (EventCategory == "Authentication" and EventResult == "Success")) > 0, FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Country = take_any(SrcCountry) by SrcIpAddr
+    | extend Risk = min_of(100, Tactics * 15 + (Sources - 1) * 25 + iff(Foothold, 30, 0) + iff(Signals >= 50, 5, 0)), ActiveMin = datetime_diff('minute', LastSeen, FirstSeen)
+    | project SrcIpAddr, Country, Risk, Foothold = iff(Foothold, "CONNECTÉ", "-"), Tactics, Sources, Techniques, Signals, FirstSeen, ActiveMin
+}
+
+.create-or-alter function with (folder='hunting') attack_paths(s:datetime, e:datetime) {
+    let sig = materialize(signals(s, e) | where isnotempty(DvcHostname) and SourceType == "windows_security");
+    // un même poste peut être attaqué deux fois dans la journée : une ligne par intrusion, pas par poste
+    let anchor = sig | where TechniqueId == "T1133" | order by DvcHostname asc, TimeGenerated asc
+        | extend Anchor = row_window_session(TimeGenerated, 2h, 1h, DvcHostname != prev(DvcHostname)) | distinct DvcHostname, Anchor;
+    let steps = sig
+        | join kind=inner anchor on DvcHostname
+        | where TimeGenerated between (Anchor - 2h .. Anchor + 2h)
+        | summarize T = min(TimeGenerated), N = count_distinct(EventId) by DvcHostname, Anchor, TacticName;
+    steps
+    | lookup (steps | summarize Start = min(T) by DvcHostname, Anchor) on DvcHostname, Anchor
+    | order by DvcHostname asc, Anchor asc, T asc
+    | summarize Tactics = count(), Events = sum(N), FirstSeen = min(T), SpanMin = datetime_diff('minute', max(T), min(T)), Path = strcat_array(make_list(strcat("+", datetime_diff('minute', T, Start), " min ", TacticName)), " > ") by DvcHostname, Anchor
+    | where Tactics >= 3
+    | project-away Anchor
+}
+
+.create-or-alter function with (folder='hunting') auth_pivot(s:datetime, e:datetime) {
+    let ev = materialize(SecurityEvents | where TimeGenerated between (s .. e) and EventCategory == "Authentication" and is_public_ip(SrcIpAddr) | invoke dedup());
+    let burst = ev | where EventResult == "Failure" | summarize n = count() by SrcIpAddr, bin(TimeGenerated, 1h) | summarize PeakPerHour = max(n) by SrcIpAddr;
+    ev
+    | summarize Failures = countif(EventResult == "Failure"), Successes = countif(EventResult == "Success"), Accounts = dcount(TargetUsername), LoggedOnAs = make_set_if(TargetUsername, EventResult == "Success", 5), Targets = make_set_if(DvcHostname, isnotempty(DvcHostname), 5) by SrcIpAddr
+    | lookup kind=inner burst on SrcIpAddr
+    | where PeakPerHour >= 10
+    | project SrcIpAddr, Verdict = case(Successes > 0, "COMPROMIS", Accounts >= 4, "SPRAY", "FORCE BRUTE"), Failures, Accounts, Successes, LoggedOnAs = strcat_array(LoggedOnAs, ", "), Targets = strcat_array(Targets, ", ")
+}
+
+.create-or-alter function with (folder='hunting') beaconing(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e) and EventCategory == "NetworkSession" and NetworkDirection == "Outbound"
+    | invoke dedup()
+    | summarize Sessions = count(), Active = dcount(bin(TimeGenerated, 1m), 4), T0 = min(TimeGenerated), T1 = max(TimeGenerated), MaxB = max(SrcBytes) by SrcIpAddr, DstIpAddr, DstCountry
+    | where Sessions >= 8
+    | extend SpanMin = datetime_diff('minute', T1, T0) + 1, IntervalSec = round(datetime_diff('second', T1, T0) / (Sessions - 1.0), 0)
+    | extend RegularPct = round(100.0 * Active / SpanMin, 0)
+    | extend Regular = IntervalSec <= 300 and RegularPct >= 50
+    | project SrcIpAddr, DstIpAddr, DstCountry, Verdict = case(Regular and MaxB > 50000000, "BEACON + EXFIL", Regular, "BEACON", "irrégulier"), Sessions, IntervalSec, RegularPct, SpanMin, MaxMB = round(MaxB / 1048576.0, 1)
+}
+
+.create-or-alter function with (folder='hunting') egress_by_country(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e) and NetworkDirection == "Outbound"
+    | invoke dedup()
+    | summarize MB = round(sum(SrcBytes) / 1048576.0, 0), Sessions = count() by Country = iff(isempty(DstCountry), "inconnu", DstCountry)
+}
+
+.create-or-alter function with (folder='hunting') tactic_timeline(s:datetime, e:datetime, step:timespan) {
+    signals(s, e)
+    | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticOrder) on TechniqueId
+    | summarize Signals = count() by Slot = bin(TimeGenerated, step), Tactic = strcat(iff(TacticOrder < 10, "0", ""), TacticOrder, " ", TacticName)
+}
+
+.create-or-alter function with (folder='hunting') web_attacks(s:datetime, e:datetime) {
+    signals(s, e)
+    | where EventCategory == "WebSession"
+    | summarize Requests = count_distinct(EventId), Attackers = dcount(SrcIpAddr) by Type = case(TechniqueId == "T1190", "Injection SQL", TechniqueId == "T1059.007", "XSS", TechniqueId == "T1083", "Traversée de répertoires", TechniqueId == "T1595.002", "Scanner", TechniqueId)
+}
+
+.create-or-alter function with (folder='hunting') attack_edges(s:datetime, e:datetime) {
+    let ev = materialize(signals(s, e));
+    union
+        (ev | where TechniqueId == "T1133" | project Src = SrcIpAddr, Dst = DvcHostname, Link = "accès distant", At = TimeGenerated),
+        (ev | where EventType == "4648" | extend Dst = tostring(AdditionalFields.target_server) | where isnotempty(Dst) | project Src = DvcHostname, Dst, Link = "identifiants administrateur", At = TimeGenerated),
+        (ev | where EventType == "4720" | project Src = DvcHostname, Dst = strcat("compte ", TargetUsername), Link = "compte créé", At = TimeGenerated),
+        (Alerts | where FirstSeen between (s .. e) and RuleId == "R04" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.c2), Link = "canal C2", At = FirstSeen),
+        (Alerts | where FirstSeen between (s .. e) and RuleId == "R09" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.destination), Link = "exfiltration", At = FirstSeen)
+    | summarize At = min(At) by Src, Dst, Link
+}
+
+.create-or-alter function with (folder='hunting') attack_graph(s:datetime, e:datetime) {
+    let edges = attack_edges(s, e);
+    let nodes = union (edges | project Id = Src), (edges | project Id = Dst) | distinct Id | lookup kind=leftouter (Assets | project Id = Hostname, AssetRole, Criticality) on Id;
+    edges
+    | make-graph Src --> Dst with nodes on Id
+    | graph-match (attacker)-[entry]->(host)-[next]->(target)
+        where entry.Link == "accès distant" and next.At >= entry.At and next.At <= entry.At + 4h
+        project Attacker = attacker.Id, Host = host.Id, HostRole = host.AssetRole, Step = next.Link, Target = target.Id, TargetRole = target.AssetRole, MinutesAfterEntry = datetime_diff('minute', next.At, entry.At)
+}
+
+.create-or-alter function with (folder='hunting') auth_failure_anomalies(lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback) and EventResult == "Failure" and EventCategory == "Authentication"
+    | make-series Failures = count() default = 0 on TimeGenerated from bin(ago(lookback), 15m) to bin(now(), 15m) step 15m by SourceType
+    | extend (Anomaly, Score, Baseline) = series_decompose_anomalies(Failures, 2.5, -1, 'linefit')
+}
+
+.create-or-alter function with (folder='hunting') entity_timeline(entity:string, lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback)
+    | where SrcIpAddr == entity or DstIpAddr == entity or DvcHostname == entity or TargetUsername == entity
+    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, SrcIpAddr, DstIpAddr, DvcHostname, TargetUsername, TechniqueId, Url, CommandLine, AppName
+    | order by TimeGenerated asc
+}
+
+.create-or-alter function with (folder='hunting') investigation_pack(entity:string, lookback:timespan) {
+    let a = materialize(Alerts | where AlertTime > ago(lookback) and (Entity has entity or DvcHostname == entity or SrcIpAddr == entity));
+    let alerts = toscalar(a | order by RiskScore desc, AlertTime asc | take 20 | project x = bag_pack("time", AlertTime, "rule", RuleId, "name", RuleName, "severity", Severity, "technique", TechniqueId, "events", EventCount) | summarize make_list(x));
+    let ips = toscalar(a | where is_public_ip(SrcIpAddr) | summarize make_set(SrcIpAddr, 20));
+    let c2 = toscalar(a | where RuleId == "R04" | summarize make_set(tostring(Evidence.c2), 20));
+    let books = toscalar(a | lookup kind=inner (DetectionRules | project RuleId, Playbook) on RuleId | summarize make_set(Playbook));
+    let cmds = toscalar(SecurityEvents | where TimeGenerated > ago(lookback) and DvcHostname == entity and isnotempty(TechniqueId) and isnotempty(CommandLine) | summarize make_set(substring(CommandLine, 0, 120), 10));
+    let intel = toscalar(ThreatIntel | where set_has_element(array_concat(ips, c2), Indicator) | summarize make_set(strcat(Indicator, " (", Feed, ", ", Confidence, ")")));
+    let asset = toscalar(Assets | where Hostname == entity | project x = bag_pack("role", AssetRole, "criticality", Criticality, "owner", Owner) | take 1);
+    print Pack = bag_pack("entity", entity, "asset", asset, "alerts", alerts, "external_ips", ips, "c2", c2, "threat_intel", intel, "commands", cmds, "playbooks", books, "untrusted_fields", dynamic(["commands"]))
+}
+
+.create-or-alter function with (folder='health') source_health() {
+    let ok = SecurityEvents | where TimeGenerated > ago(1d) | summarize LastEvent = max(TimeGenerated), Events24h = count(), Distinct24h = dcount(EventId, 2), P95LagSeconds = round(percentile(datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0, 95), 1), SkewedEvents = countif(ClockSkewSeconds > 300) by SourceType;
+    let ko = parse_errors | where CollectedAt > ago(1d) | summarize ParseErrors24h = count() by SourceType;
+    ok
+    | lookup kind=leftouter ko on SourceType
+    | extend ParseErrors24h = coalesce(ParseErrors24h, 0)
+    | extend MinutesSilent = datetime_diff('minute', now(), LastEvent), ParseErrorPct = round(100.0 * ParseErrors24h / (ParseErrors24h + Events24h), 2), Duplicates24h = max_of(Events24h - Distinct24h, 0)
+    | extend Health = case(MinutesSilent > 15, "Silent", ParseErrorPct > 1, "Parsing", P95LagSeconds > 60, "Lag", "OK")
+    | project-away Distinct24h
+}
+
+.create-or-alter function with (folder='health') source_heatmap(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e)
+    | summarize Events = count() by Slot = bin(TimeGenerated, 15m), SourceType
+}
+
+.create-or-alter function with (folder='health') ingest_lag(s:datetime, e:datetime) {
+    SecurityEvents
+    | where CollectedAt between (s .. e) and ClockSkewSeconds <= 0
+    | extend Lag = datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0
+    | summarize P50 = round(percentile(Lag, 50), 1), P95 = round(percentile(Lag, 95), 1) by Slot = bin(CollectedAt, 15m)
+}
+
+.create-or-alter function with (folder='health') field_completeness(s:datetime, e:datetime) {
+    SecurityEvents
+    | where TimeGenerated between (s .. e)
+    | summarize Events = count(), SrcIpPct = round(100.0 * countif(isnotempty(SrcIpAddr)) / count(), 0), UserPct = round(100.0 * countif(isnotempty(TargetUsername)) / count(), 0),
+        HostPct = round(100.0 * countif(isnotempty(DvcHostname)) / count(), 0), CountryPct = round(100.0 * countif(isnotempty(SrcCountry)) / count(), 0), TaggedPct = round(100.0 * countif(isnotempty(TechniqueId)) / count(), 1) by SourceType
+}
+
+.create-or-alter function with (folder='health') reject_patterns(s:datetime, e:datetime) {
+    parse_errors
+    | where CollectedAt between (s .. e)
+    | extend Shape = replace_regex(replace_regex(Raw, @'"[^"]*"?', '"…"'), @"[\d.:TZ/-]{4,}", "#")
+    | summarize Rejects = count(), Example = take_any(Raw), FirstSeen = min(CollectedAt), LastSeen = max(CollectedAt) by SourceType, Shape = substring(Shape, 0, 80)
+}
+
+.create-or-alter function with (folder='health') detection_quality() {
+    Alerts
+    | mv-expand EventId = EventIds to typeof(string)
+    | distinct RuleId, RuleName, EventId
+    | join kind=inner (SecurityEvents | summarize malicious = take_any(tostring(Labels.ground_truth) == "malicious") by EventId) on EventId
+    | summarize EventsFired = count(), TruePositives = countif(malicious) by RuleId, RuleName
+    | extend FalsePositives = EventsFired - TruePositives, PrecisionPct = round(100.0 * TruePositives / EventsFired, 1)
+}
+
+.create-or-alter function with (folder='health') detection_recall() {
+    let hits = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct RuleId, EventId
+        | join kind=inner (SecurityEvents | where isnotempty(Labels.attack_id) | project EventId, AttackId = tostring(Labels.attack_id)) on EventId | distinct RuleId, AttackId | extend Hit = true;
+    SecurityEvents
+    | where isnotempty(Labels.attack_id)
+    | extend Scenario = tostring(Labels.scenario), Stage = coalesce(tostring(Labels.cve), tostring(Labels.stage))
+    | distinct AttackId = tostring(Labels.attack_id), Scenario, Stage
+    | join kind=inner SimTargets on Scenario, Stage
+    | distinct RuleId, AttackId
+    | lookup kind=leftouter hits on RuleId, AttackId
+    | summarize Attacks = count(), Detected = countif(Hit == true) by RuleId
+    | extend RecallPct = round(100.0 * Detected / Attacks, 0)
+}
+
+.create-or-alter function with (folder='health') kill_chain_coverage() {
+    let alerted = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct EventId | extend byRule = true;
+    SecurityEvents
+    | where tostring(Labels.scenario) == "kill_chain"
+    | lookup kind=leftouter alerted on EventId
+    | summarize Events = count(), TaggedAtIngest = countif(isnotempty(TechniqueId)), Covered = countif(isnotempty(TechniqueId) or byRule == true) by Stage = tostring(Labels.stage)
+    | extend SignalsPct = round(100.0 * TaggedAtIngest / Events, 0), WithRulesPct = round(100.0 * Covered / Events, 0)
+}
+
+.create-or-alter function with (folder='health') attack_replay() {
+    let ev = materialize(SecurityEvents | where isnotempty(Labels.attack_id) | project EventId, TimeGenerated, AttackId = tostring(Labels.attack_id), Scenario = tostring(Labels.scenario), Stage = tostring(Labels.stage));
+    let fired = Alerts | mv-expand EventId = EventIds to typeof(string) | project EventId, AlertTime, RuleId | join kind=inner ev on EventId | summarize FirstAlert = min(AlertTime), Rules = strcat_array(array_sort_asc(make_set(RuleId)), ", ") by AttackId;
+    ev
+    | summarize Start = min(TimeGenerated), Events = count_distinct(EventId), Stages = dcount(Stage) by AttackId, Scenario
+    | lookup kind=leftouter fired on AttackId
+    | extend DetectedAfterMin = datetime_diff('minute', FirstAlert, Start), Verdict = iff(isnull(FirstAlert), "NON DÉTECTÉE", "DÉTECTÉE")
+    | project Start, Scenario, Stages, Events, Verdict, DetectedAfterMin, Rules, AttackId
+}
+
+.create-or-alter function with (folder='health') benign_tagged(s:datetime, e:datetime) {
+    signals(s, e)
+    | summarize Tagged = count(), Benign = countif(tostring(Labels.ground_truth) != "malicious") by TechniqueId, TacticName
+    | extend BenignPct = round(100.0 * Benign / Tagged, 1)
+}

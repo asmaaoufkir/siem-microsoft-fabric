@@ -1,0 +1,12 @@
+# Valeurs qui changent d'un environnement à l'autre, remplacées par fabric-cicd au déploiement.
+find_replace:
+  - find_value: "__CLUSTER_URI__"
+    replace_value:
+      DEV: "$items.Eventhouse.eh_soc.$queryserviceuri"
+      PROD: "$items.Eventhouse.eh_soc.$queryserviceuri"
+    item_type: ["SemanticModel", "DataPipeline"]
+  - find_value: "__DATABASE_NAME__"
+    replace_value:
+      DEV: "kqldb_soc"
+      PROD: "kqldb_soc"
+    item_type: "SemanticModel"

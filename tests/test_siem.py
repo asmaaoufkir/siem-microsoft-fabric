@@ -78,6 +78,7 @@ def main() -> int:
         "attack_graph": k.query(f"attack_graph({window}) | order by Host asc, MinutesAfterEntry asc | project Host, Step, TargetRole, MinutesAfterEntry"),
         "attack_paths": k.query(f"attack_paths({window}) | project DvcHostname, Tactics, SpanMin, Path"),
         "auth_pivot_benign": one(f"let bad = SecurityEvents | where tostring(Labels.ground_truth) == 'malicious' | distinct SrcIpAddr; auth_pivot({window}) | where SrcIpAddr !in (bad) | count")["Count"],
+        "attackers_benign": one(f"let bad = SecurityEvents | where tostring(Labels.ground_truth) == 'malicious' | distinct SrcIpAddr; attackers({window}) | where SrcIpAddr !in (bad) | count")["Count"],
         "materialized_view_events": one("events_hourly() | summarize s=sum(Events)")["s"],
         "anomaly_series": one("auth_failure_anomalies(1d) | count")["Count"],
     }
@@ -88,7 +89,7 @@ def main() -> int:
         f"précision >= {MIN_PRECISION} % par règle": all(r["PrecisionPct"] >= MIN_PRECISION for r in result["detection_quality"]),
         f"rappel >= {MIN_RECALL} % par règle": len(result["detection_recall"]) == 19 and all(r["RecallPct"] >= MIN_RECALL for r in result["detection_recall"]),
         "chaque étape de la kill chain est détectée": len(result["kill_chain_coverage"]) == 10 and all(r["Covered"] > 0 for r in result["kill_chain_coverage"]),
-        "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": len(result["attack_paths"]) == 2 and result["auth_pivot_benign"] == 0,
+        "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": len(result["attack_paths"]) == 2 and result["auth_pivot_benign"] == result["attackers_benign"] == 0,
         "chaque attaque injectée est détectée": all(r["Verdict"] == "DÉTECTÉE" for r in result["attack_replay"]),
     }
     result |= {"checks": checks, "run_at_utc": end.isoformat(), "duration_s": round(time.time() - t0)}

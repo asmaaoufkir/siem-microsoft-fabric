@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "KQLDashboard",
+    "displayName": "SOC temps reel"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "fc60b774-13e6-5f89-9aaf-f42cd7d08a8b"
+  }
+}

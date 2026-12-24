@@ -1,0 +1,34 @@
+table Mitre
+
+	column TechniqueId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TechniqueId
+
+	column TechniqueName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TechniqueName
+
+	column TacticId
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TacticId
+
+	column TacticName
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TacticName
+
+	column TacticOrder
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: TacticOrder
+
+	partition Mitre = m
+		mode: dual
+		source =
+				let
+				    Source = AzureDataExplorer.Contents(ClusterUri, DatabaseName, "MitreTechniques")
+				in
+				    Source

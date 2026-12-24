@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "KQLDatabase",
+    "displayName": "kqldb_soc"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "5f243787-2d1c-51e9-8ac8-bf0727702ddc"
+  }
+}
