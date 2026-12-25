@@ -91,3 +91,4 @@ Explications : [docs/CAS_DELICATS_FABRIC.md](../docs/CAS_DELICATS_FABRIC.md).
 | 33 | Mise à jour lancée trop tôt sur la vraie base | Clic sur la mauvaise cellule du notebook | Contrôle des totaux et de la dérive ; notebook et base à part pour les essais |
 | 34 | Après une coupure, aucun créneau n'est rejoué : « Admin commands must have a dot » | L'activité KQL d'un pipeline refuse les requêtes ; le test local les acceptait | Une commande suivie de « \| union (requête) » ; test aussi strict que Fabric |
 | 35 | Le pipeline est vert alors qu'une étape échoue | Les étapes suivantes contournent l'erreur, et seules les dernières comptent | Une activité `Fail` sur chaque étape contournée |
+| 36 | Un test passe ou échoue selon le moment (vert le matin, rouge le soir, même code) | L'historique des requêtes est publié par paquets, environ une fois par minute (mesuré : de 6 à 54 s) ; le test n'attendait que 60 s | Attente jusqu'à 150 s, arrêtée dès que les lignes sont là |

@@ -162,7 +162,7 @@ L'émulateur est gratuit et rapide, mais il ne dit pas tout. Voici ce que j'ai m
 | Essai | Résultat dans Fabric |
 |---|---|
 | Journal de la base (`.show journal`) | **26 secondes de retard**, et il porte l'identifiant interne de la base, pas son nom |
-| Historique des requêtes (`.show queries`) | Filtré sur le nom affiché, il rend une liste vide, sans erreur |
+| Historique des requêtes (`.show queries`) | Filtré sur le nom affiché, il rend une liste vide, sans erreur. Il arrive aussi par paquets : jusqu'à 54 s de retard, mesurées sur l'émulateur |
 | Effacer les lignes d'une personne | Table : 0 ligne. Vue matérialisée : toujours 100 |
 | `.purge` | Refusé : la fonction n'est pas activée sur le service |
 | `.create database` en KQL | Refusé : la base se crée par l'API Fabric |
