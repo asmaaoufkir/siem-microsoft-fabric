@@ -31,11 +31,7 @@ jobs:
       - name: Démarrer l'émulateur Kusto
         run: |
           docker compose -f tests/docker-compose.yml up -d
-          for i in $(seq 60); do
-            curl -sf -X POST http://127.0.0.1:8089/v1/rest/mgmt -H 'Content-Type: application/json' -d '{"csl":".show version"}' > /dev/null && exit 0
-            sleep 2
-          done
-          docker compose -f tests/docker-compose.yml logs; exit 1
+          python tests/attendre_kusto.py
       - name: Précision >= 95 %, rappel >= 80 %, aucune ligne perdue
         env: {SEED: "${{ matrix.seed }}", END_OFFSET_H: "${{ matrix.offset }}"}
         run: python tests/test_siem.py -v
@@ -52,11 +48,7 @@ jobs:
       - name: Démarrer l'émulateur Kusto
         run: |
           docker compose -f tests/docker-compose.yml up -d
-          for i in $(seq 60); do
-            curl -sf -X POST http://127.0.0.1:8089/v1/rest/mgmt -H 'Content-Type: application/json' -d '{"csl":".show version"}' > /dev/null && exit 0
-            sleep 2
-          done
-          docker compose -f tests/docker-compose.yml logs; exit 1
+          python tests/attendre_kusto.py
       - run: python tests/test_cas_delicats.py
       - name: Tuiles, modèle Power BI, schéma Git et notebook
         run: |
