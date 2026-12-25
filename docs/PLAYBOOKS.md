@@ -70,8 +70,8 @@ Les objectifs sont dans la table `SlaTargets`. Le suivi est calculé par `soc_me
 
 ### PB-07 · Le SIEM est attaqué ou aveugle (R19, R20)
 1. R19 : considérer que l'attaquant a des droits d'administration ; passer à PB-02.
-2. R20 : regarder `source_health()` puis les rejets par forme (`reject_patterns`).
-3. Format changé : corriger le parser, passer les tests, puis rejouer avec `reparse_rejects()`.
+2. R20 : regarder `source_health()` puis les rejets par forme : `reject_patterns(ago(1d), now())`.
+3. Format changé : corriger le parser, passer les tests, puis rejouer avec `.set-or-append SecurityEvents <| reparse_rejects(<début>, <fin>)`.
 4. Examiner la période aveugle à la main.
 
 ## 4. Escalade

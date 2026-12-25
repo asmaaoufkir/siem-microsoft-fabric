@@ -138,6 +138,8 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
    Fréquence 5 minutes, « Sur chaque événement », action **E-mail**, colonnes de contexte cochées.
 6. Démo complète : `dist/nb_soc_attack.ipynb` (12 minutes).
 
+> **Avant de relancer `nb_soc_deploy`, désactiver la règle Activator.** Le notebook rejoue 24 h de détections : toutes les alertes High et Critical sont écrites d'un coup, donc autant d'e-mails (plafond : 30 par heure et par destinataire).
+
 > Le filtre porte sur `ingestion_time()` et non sur `AlertTime` : une alerte écrite quelques secondes après le passage d'Activator serait sinon perdue.
 
 ## 8. Déploiement par Git (CI/CD)
