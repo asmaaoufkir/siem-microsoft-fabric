@@ -14,21 +14,26 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 
-ATTEMPTS = 7
+PATIENCE_S = 180
 
 
 def open_with_retry(request: urllib.request.Request, timeout: int, base_s: float = 0.5):
     """Réessaie quand le service répond 429 (trop de requêtes) : la commande a été refusée AVANT exécution, la relancer
-    est donc sans risque. Attente demandée par le service (Retry-After), sinon exponentielle avec une part de hasard,
-    pour que des clients parallèles ne reviennent pas tous au même instant. Toute autre erreur remonte aussitôt."""
-    for attempt in range(1, ATTEMPTS + 1):
+    est donc sans risque. Attente demandée par le service (Retry-After), sinon croissante avec une part de hasard, pour
+    que des clients parallèles ne reviennent pas tous au même instant. L'attente est plafonnée et on renonce après un
+    DÉLAI, pas après N essais : sur une petite capacité (une ingestion à la fois), celui qui attend le plus longtemps
+    entre deux essais perd toujours sa place. Toute autre erreur remonte aussitôt."""
+    deadline, wait = time.monotonic() + PATIENCE_S, base_s
+    while True:
         try:
             return urllib.request.urlopen(request, timeout=timeout)
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == ATTEMPTS:
-                raise
             asked = e.headers.get("Retry-After", "")
-            time.sleep(min(float(asked), 120) if asked.isdigit() else base_s * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
+            pause = min(float(asked), 120) if asked.isdigit() else wait * random.uniform(0.5, 1.5)
+            if e.code != 429 or time.monotonic() + pause > deadline:
+                raise
+            time.sleep(pause)
+            wait = min(wait * 2, base_s * 8)
 
 
 class Kusto:

@@ -56,7 +56,7 @@ make cas-delicats
 | La sécurité au niveau des lignes (RLS) est incompatible avec certaines update policies et vues | Partage hors du SOC par une fonction pseudonymisée avec une clé secrète, `events_pseudonymized()` | [RLS](https://learn.microsoft.com/kusto/management/row-level-security-policy) |
 | Le retard d'ingestion fait rater des alertes aux règles planifiées | Fenêtre calculée sur l'arrivée, comme le recommande Microsoft pour Sentinel | [Ingestion delay](https://learn.microsoft.com/azure/sentinel/ingestion-delay) |
 | L'API Fabric refuse une partie de définition vide | Base créée avec `creationPayload` | [Journal des erreurs](../videos/journal_erreurs_et_solutions.md) |
-| Limitation de débit Kusto (429) quand plusieurs bases sont créées d'un coup | Nouvel essai avec attente croissante | `deploy/kql_client.py` |
+| Kusto refuse une commande (429) quand plusieurs clients écrivent en même temps | Nouvel essai avec une attente croissante mais **plafonnée**, pendant 3 minutes au plus. Mesuré avec 10 clients et une seule place d'ingestion : 0 écriture perdue sur 50, contre 5 quand le client renonçait après 7 essais | `deploy/kql_client.py` |
 | Activator lit toutes les 5 minutes : un filtre sur l'heure de l'alerte peut rater celle qui vient d'être écrite | Filtre sur `ingestion_time()` | [Limites d'Activator](https://learn.microsoft.com/fabric/real-time-intelligence/data-activator/activator-limitations) |
 
 ## Ce qui n'est pas couvert

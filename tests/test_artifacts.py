@@ -21,10 +21,12 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "generator"), str(ROOT / "powerbi"), str(ROOT / "dashboard")]
 
+import kql_client                     # noqa: E402
 from kql_client import Kusto          # noqa: E402
 import build_powerbi                  # noqa: E402
 import build_dashboard                # noqa: E402
@@ -205,7 +207,7 @@ def check_throttling() -> int:
         def do_POST(self):
             csl = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["csl"]
             calls.append(csl)
-            code = 400 if csl == "faux" else 429 if calls.count(csl) < 3 else 200
+            code = 400 if csl == "faux" else 429 if csl == "sature" or calls.count(csl) <= 12 else 200
             body = json.dumps({"Tables": [{"Columns": [{"ColumnName": "n"}], "Rows": [[1]]}]}).encode()
             self.send_response(code)
             self.send_header("Content-Length", str(len(body)))
@@ -218,15 +220,29 @@ def check_throttling() -> int:
     server = HTTPServer(("127.0.0.1", 0), Busy)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     k = Kusto(f"http://127.0.0.1:{server.server_port}", "x")
-    ok = k.query("lent") == [{"n": 1}] and calls.count("lent") == 3
-    try:
-        k.query("faux")
-        ok = False
-    except RuntimeError:
-        ok = ok and calls.count("faux") == 1
+    clock, waits = [0.0], []
+
+    def sleep(seconds: float) -> None:                           # horloge simulée : le test n'attend pas pour de vrai
+        waits.append(seconds)
+        clock[0] += seconds
+
+    def refused(csl: str) -> bool:
+        try:
+            k.query(csl)
+            return False
+        except RuntimeError:
+            return True
+
+    with mock.patch.object(kql_client, "time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)):
+        results = {"12 refus de suite (429) puis succès": k.query("lent") == [{"n": 1}] and calls.count("lent") == 13,
+                   "erreur 400 jamais relancée": refused("faux") and calls.count("faux") == 1}
+        start = clock[0]
+        results["service saturé : abandon au bout de 3 minutes"] = refused("sature") and 170 <= clock[0] - start <= 180
+        results["attente plafonnée à 6 secondes"] = max(waits) <= 6
     server.shutdown()
-    print(f"  429 deux fois puis succès, 400 jamais relancé : {'OK' if ok else 'ERREUR'}")
-    return not ok
+    for name, ok in results.items():
+        print(f"  {name} : {'OK' if ok else 'ERREUR'}")
+    return sum(not ok for ok in results.values())
 
 
 if __name__ == "__main__":
