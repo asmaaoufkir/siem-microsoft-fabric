@@ -1,0 +1,109 @@
+// Parsers bronze -> silver, exécutés à l'ingestion par une update policy
+// (rôle des pipelines Logstash / ingest pipelines).
+
+.create-or-alter function with (folder='parsers') parse_sshd() {
+    bronze_raw
+    | where SourceType == "linux_sshd"
+    | extend m = extract_all(@"^(\S+) (\S+) sshd\[\d+\]: (Failed|Accepted) (?:password|publickey) for (?:invalid user )?(\S+) from (\S+) port (\d+)", Raw)
+    | where isnotempty(m)
+    | extend g = m[0]
+    | project TimeGenerated = todatetime(tostring(g[0])), CollectedAt, SourceType, Labels,
+        EventProduct = "OpenSSH", EventCategory = "Authentication", ClassUid = int(3002), EventType = "Logon",
+        EventResult = iff(tostring(g[2]) == "Accepted", "Success", "Failure"),
+        DvcHostname = tostring(g[1]), TargetUsername = tostring(g[3]), SrcIpAddr = tostring(g[4]),
+        SrcPortNumber = toint(g[5]), DstPortNumber = int(22)
+}
+
+.create-or-alter function with (folder='parsers') parse_nginx() {
+    bronze_raw
+    | where SourceType == "nginx_access"
+    | extend m = extract_all(@'^(\S+) - (\S+) \[([^\]]+)\] "(\S+) (.*?) HTTP/[\d.]+" (\d{3}) (\d+) "([^"]*)" "([^"]*)"$', Raw)
+    | where isnotempty(m)
+    | extend g = m[0]
+    | project TimeGenerated = todatetime(tostring(g[2])), CollectedAt, SourceType, Labels,
+        EventProduct = "nginx", EventCategory = "WebSession", ClassUid = int(4002), EventType = tostring(g[3]),
+        EventResult = iff(toint(g[5]) < 400, "Success", "Failure"),
+        SrcIpAddr = tostring(g[0]), Url = tostring(g[4]), HttpStatusCode = toint(g[5]), DstBytes = tolong(g[6]),
+        HttpReferrer = tostring(g[7]), HttpUserAgent = tostring(g[8]), DvcHostname = "web-prod-01"
+}
+
+.create-or-alter function with (folder='parsers') parse_windows() {
+    bronze_raw
+    | where SourceType == "windows_security"
+    | extend d = parse_json(Raw)
+    | extend code = toint(d.EventID), data = d.EventData
+    | where isnotnull(code)
+    | project TimeGenerated = todatetime(d.TimeCreated), CollectedAt, SourceType, Labels,
+        EventProduct = "Windows Security",
+        EventCategory = case(code in (4624, 4625, 4634, 4648), "Authentication", code == 4688, "ProcessEvent",
+                             code == 4720, "UserManagement", code == 4672, "Privilege", "Other"),
+        ClassUid = toint(case(code in (4624, 4625, 4634, 4648), 3002, code == 4688, 1007, code == 4720, 3001, code == 4672, 3003, 0)),
+        EventType = tostring(code),
+        EventResult = case(code == 4625, "Failure", code == 4624, "Success", "NA"),
+        SrcIpAddr = tostring(data.IpAddress), LogonType = tostring(data.LogonType),
+        DvcHostname = tostring(d.Computer), DvcIpAddr = tostring(d.HostIp),
+        TargetUsername = tostring(data.TargetUserName), ActorUsername = tostring(data.SubjectUserName),
+        Process = tostring(data.NewProcessName), CommandLine = tostring(data.CommandLine)
+}
+
+.create-or-alter function with (folder='parsers') parse_paloalto() {
+    bronze_raw
+    | where SourceType == "paloalto"
+    | extend f = split(Raw, ",")
+    | where array_length(f) == 14
+    | extend src = tostring(f[3]), dst = tostring(f[5])
+    | project TimeGenerated = todatetime(tostring(f[0])), CollectedAt, SourceType, Labels,
+        EventProduct = "PAN-OS", EventCategory = "NetworkSession", ClassUid = int(4001), EventType = tostring(f[2]),
+        EventResult = iff(tostring(f[9]) in ("allow", "alert"), "Success", "Failure"),
+        SrcIpAddr = src, SrcPortNumber = toint(f[4]), DstIpAddr = dst, DstPortNumber = toint(f[6]),
+        DvcAction = tostring(f[9]), SrcBytes = tolong(f[11]), DstBytes = tolong(f[12]),
+        ThreatCategory = iff(tostring(f[2]) in ("spyware", "vulnerability"), tostring(f[2]), ""),
+        NetworkDirection = iff(ipv4_is_private(src) and not(ipv4_is_private(dst)), "Outbound", "Inbound")
+}
+
+// Union des sources puis enrichissement commun : GeoIP, signaux ATT&CK, identifiant stable
+.create-or-alter function with (folder='parsers') parse_events() {
+    union
+        (datatable(TimeGenerated:datetime, CollectedAt:datetime, SourceType:string, Labels:dynamic, EventProduct:string, EventCategory:string, ClassUid:int, EventType:string, EventResult:string, SrcIpAddr:string, SrcPortNumber:int, DstIpAddr:string, DstPortNumber:int, NetworkDirection:string, SrcBytes:long, DstBytes:long, DvcHostname:string, DvcIpAddr:string, TargetUsername:string, ActorUsername:string, LogonType:string, Process:string, CommandLine:string, Url:string, HttpStatusCode:int, HttpUserAgent:string, HttpReferrer:string, DvcAction:string, ThreatCategory:string)[]),
+        parse_sshd(), parse_nginx(), parse_windows(), parse_paloalto()
+    | extend public_src = isnotempty(SrcIpAddr) and not(ipv4_is_private(SrcIpAddr))
+    | extend TechniqueId = case(
+        Process =~ "powershell.exe" and CommandLine matches regex @"(?i)(-enc|invoke-expression|\biex\b|downloadstring|bypass)", "T1059.001",
+        Process in~ ("mshta.exe", "rundll32.exe", "regsvr32.exe") and CommandLine matches regex @"(?i)(https?:|javascript:|scrobj)", "T1218",
+        Process =~ "certutil.exe" and CommandLine has "urlcache", "T1105",
+        CommandLine matches regex @"(?i)(whoami|net(\.exe)?\s+(user|group|localgroup)|nltest|systeminfo)", "T1087",
+        EventType == "4624" and LogonType in ("3", "10") and public_src, "T1133",
+        EventType == "4720", "T1136.001",
+        EventType == "4648", "T1078",
+        EventCategory == "Authentication" and EventResult == "Failure", "T1110",
+        Url matches regex @"(?i)(union.*select|or\s+1=1|'\s*or\s*'|sleep\(|information_schema)", "T1190",
+        Url matches regex @"(?i)(<script|javascript:|onerror=|onload=|alert\()", "T1059.007",
+        Url matches regex @"(?i)(\.\./|\.\.%2f|%2e%2e)", "T1083",
+        HttpUserAgent matches regex @"(?i)(sqlmap|nikto|nmap|masscan|wpscan|nuclei|gobuster)", "T1595.002",
+        ThreatCategory == "vulnerability", "T1190",
+        ThreatCategory == "spyware", "T1071.001",
+        NetworkDirection == "Outbound" and SrcBytes > 50000000, "T1041",
+        "")
+    | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticName) on TechniqueId
+    | extend src_geo = geo_info_from_ip_address(SrcIpAddr), dst_geo = geo_info_from_ip_address(DstIpAddr)
+    | project TimeGenerated, CollectedAt,
+        EventId = hash_sha256(strcat(SourceType, "|", tostring(TimeGenerated), "|", SrcIpAddr, "|", tostring(SrcPortNumber), "|", DstIpAddr, "|", DvcHostname, "|", EventType, "|", TargetUsername, "|", CommandLine, "|", Url, "|", HttpUserAgent)),
+        SourceType, EventProduct, EventCategory, ClassUid, EventType, EventResult, SrcIpAddr, SrcPortNumber, DstIpAddr, DstPortNumber, NetworkDirection, SrcBytes, DstBytes, DvcHostname, DvcIpAddr, TargetUsername, ActorUsername, LogonType, Process, CommandLine, Url, HttpStatusCode, HttpUserAgent, HttpReferrer, DvcAction, ThreatCategory, TechniqueId, TacticName,
+        SrcCountry = tostring(src_geo.country), DstCountry = tostring(dst_geo.country), Labels
+}
+
+.create-or-alter function with (folder='parsers') parse_failures() {
+    bronze_raw
+    | extend ok = case(
+        SourceType == "linux_sshd", Raw matches regex @"^\S+ \S+ sshd\[\d+\]: (Failed|Accepted) (password|publickey) for (invalid user )?\S+ from \S+ port \d+",
+        SourceType == "nginx_access", Raw matches regex @'^\S+ - \S+ \[[^\]]+\] "\S+ .*? HTTP/[\d.]+" \d{3} \d+ "[^"]*" "[^"]*"$',
+        SourceType == "windows_security", isnotnull(toint(parse_json(Raw).EventID)),
+        SourceType == "paloalto", array_length(split(Raw, ",")) == 14,
+        false)
+    | where not(ok)
+    | project CollectedAt, SourceType, Raw, ErrorType = iff(SourceType in ("linux_sshd", "nginx_access", "windows_security", "paloalto"), "parse_failure", "unknown_source")
+}
+
+.alter table SecurityEvents policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_events()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+
+.alter table parse_errors policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_failures()", "IsTransactional": true, "PropagateIngestionProperties": false}]'

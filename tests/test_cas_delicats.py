@@ -7,7 +7,6 @@ Cas délicats : ce qui casse un SIEM en production. Chaque cas a sa propre base 
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 import textwrap
 from concurrent.futures import ThreadPoolExecutor
@@ -245,7 +244,7 @@ def deux_intrusions(k):
 def mise_a_jour_v1_v2(k):
     db = new_database("cas_mise_a_jour")
     for f in ("01_tables", "02_reference", "03_parsers", "04_detections", "05_gold"):
-        db.run_script(subprocess.run(["git", "show", f"v1.0:kql/{f}.kql"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8"))
+        db.run_script((ROOT / f"tests/schema_v1/{f}.kql").read_text(encoding="utf-8"))   # copie de l'étiquette v1.0
     g = Generator(14)
     g.baseline(NOW - 2 * HOUR, 1)
     old = [r for r in g.rows() if r["SourceType"] not in ("entra_id", "ai_gateway")]

@@ -1,0 +1,90 @@
+// Couche gold : agrégats et vues métier consommés par Power BI et le Real-Time Dashboard
+
+.create ifnotexists materialized-view mv_events_hourly on table SecurityEvents { SecurityEvents | summarize Events = count() by Hour = bin(TimeGenerated, 1h), SourceType, EventCategory, EventResult, SrcCountry, TechniqueId }
+
+.create-or-alter function with (folder='gold') alerts_enriched() {
+    let triage = AlertTriage | summarize arg_max(UpdatedAt, Status, Analyst, Verdict) by AlertId;
+    Alerts
+    | lookup kind=leftouter triage on AlertId
+    | extend Status = iff(isempty(Status), "New", Status), DetectionDelayMin = round(datetime_diff('second', AlertTime, FirstSeen) / 60.0, 1), AlertDate = startofday(AlertTime)
+    | project AlertId, AlertTime, AlertDate, RuleId, RuleName, Severity, RiskScore, TechniqueId, TacticName, Entity, EntityType, SrcIpAddr, DvcHostname, FirstSeen, LastSeen, EventCount, DetectionDelayMin, Status, Analyst, Verdict, Evidence = tostring(Evidence)
+}
+
+// Corrélation d'alertes en incidents : par poste victime, sinon par IP attaquante
+.create-or-alter function with (folder='gold') incidents() {
+    let ip_host = Alerts | where isnotempty(SrcIpAddr) and isnotempty(DvcHostname) | summarize arg_max(RiskScore, DvcHostname) by SrcIpAddr | project SrcIpAddr, LinkedHost = DvcHostname;
+    Alerts
+    | lookup kind=leftouter ip_host on SrcIpAddr
+    | extend IncidentEntity = coalesce(DvcHostname, LinkedHost, SrcIpAddr, Entity)
+    | summarize FirstSeen = min(FirstSeen), LastSeen = max(LastSeen), AlertCount = count(), Rules = strcat_array(make_set(RuleId), ", "), Tactics = dcount(TacticName), Critical = countif(Severity == "Critical"), High = countif(Severity == "High") by IncidentEntity, IncidentDate = startofday(FirstSeen)
+    | extend Severity = case(Critical > 0 or Tactics >= 4, "Critical", High > 0, "High", "Medium")
+    | extend IncidentId = substring(hash_sha256(strcat(IncidentEntity, "|", tostring(IncidentDate))), 0, 10)
+    | lookup kind=leftouter (Assets | project IncidentEntity = Hostname, AssetRole, Criticality) on IncidentEntity
+    | project IncidentId, IncidentDate, IncidentEntity, Severity, AlertCount, Tactics, Rules, FirstSeen, LastSeen, AssetRole, Criticality
+}
+
+// Risk-based alerting : un score par entité, pondéré par la criticité de l'actif
+.create-or-alter function with (folder='gold') entity_risk(lookback:timespan) {
+    Alerts
+    | where AlertTime > ago(lookback)
+    | extend Entity = coalesce(DvcHostname, SrcIpAddr, Entity)
+    | summarize RiskScore = max(RiskScore), Tactics = dcount(TacticName), Alerts = count() by Entity, RuleId
+    | summarize Base = sum(RiskScore), Rules = count(), Tactics = max(Tactics), Alerts = sum(Alerts) by Entity
+    | lookup kind=leftouter (Assets | project Entity = Hostname, Criticality, AssetRole) on Entity
+    | extend Criticality = coalesce(Criticality, 1)
+    | extend RiskIndex = round(Base * (1 + (Criticality - 1) * 0.25), 0)
+    | extend RiskLevel = case(RiskIndex >= 300, "Critical", RiskIndex >= 150, "High", RiskIndex >= 70, "Medium", "Low")
+    | project Entity, RiskIndex, RiskLevel, Rules, Alerts, Criticality, AssetRole
+}
+
+.create-or-alter function with (folder='gold') events_hourly() {
+    // le nom de la vue (et non materialized_view()) inclut les lignes pas encore matérialisées
+    mv_events_hourly
+    | extend EventDate = startofday(Hour)
+    | project Hour, EventDate, SourceType, EventCategory, EventResult, SrcCountry, TechniqueId, Events
+}
+
+.create-or-alter function with (folder='health') source_health() {
+    let ok = SecurityEvents | where TimeGenerated > ago(1d) | summarize LastEvent = max(TimeGenerated), Events24h = count(), P95LagSeconds = round(percentile(datetime_diff('millisecond', CollectedAt, TimeGenerated) / 1000.0, 95), 1) by SourceType;
+    let ko = parse_errors | where CollectedAt > ago(1d) | summarize ParseErrors24h = count() by SourceType;
+    ok
+    | lookup kind=leftouter ko on SourceType
+    | extend ParseErrors24h = coalesce(ParseErrors24h, 0)
+    | extend MinutesSilent = datetime_diff('minute', now(), LastEvent), ParseErrorPct = round(100.0 * ParseErrors24h / (ParseErrors24h + Events24h), 2)
+    | extend Health = case(MinutesSilent > 15, "Silent", ParseErrorPct > 1, "Parsing", P95LagSeconds > 60, "Lag", "OK")
+}
+
+// Mesure sur la vérité terrain (données simulées) : précision par règle
+.create-or-alter function with (folder='health') detection_quality() {
+    Alerts
+    | mv-expand EventId = EventIds to typeof(string)
+    | distinct RuleId, RuleName, EventId
+    | join kind=inner (SecurityEvents | project EventId, malicious = tostring(Labels.ground_truth) == "malicious") on EventId
+    | summarize EventsFired = count(), TruePositives = countif(malicious) by RuleId, RuleName
+    | extend FalsePositives = EventsFired - TruePositives, PrecisionPct = round(100.0 * TruePositives / EventsFired, 1)
+}
+
+.create-or-alter function with (folder='health') kill_chain_coverage() {
+    let alerted = Alerts | mv-expand EventId = EventIds to typeof(string) | distinct EventId | extend byRule = true;
+    SecurityEvents
+    | where tostring(Labels.scenario) == "kill_chain"
+    | lookup kind=leftouter alerted on EventId
+    | summarize Events = count(), TaggedAtIngest = countif(isnotempty(TechniqueId)), Covered = countif(isnotempty(TechniqueId) or byRule == true) by Stage = tostring(Labels.stage)
+    | extend SignalsPct = round(100.0 * TaggedAtIngest / Events, 0), WithRulesPct = round(100.0 * Covered / Events, 0)
+}
+
+// Anomalies de volume sans seuil fixe (ML intégré à KQL)
+.create-or-alter function with (folder='hunting') auth_failure_anomalies(lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback) and EventResult == "Failure" and EventCategory == "Authentication"
+    | make-series Failures = count() default = 0 on TimeGenerated from bin(ago(lookback), 15m) to bin(now(), 15m) step 15m by SourceType
+    | extend (Anomaly, Score, Baseline) = series_decompose_anomalies(Failures, 2.5, -1, 'linefit')
+}
+
+.create-or-alter function with (folder='hunting') entity_timeline(entity:string, lookback:timespan) {
+    SecurityEvents
+    | where TimeGenerated > ago(lookback)
+    | where SrcIpAddr == entity or DstIpAddr == entity or DvcHostname == entity or TargetUsername == entity
+    | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, SrcIpAddr, DstIpAddr, DvcHostname, TargetUsername, TechniqueId, Url, CommandLine
+    | order by TimeGenerated asc
+}
