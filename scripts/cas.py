@@ -1,13 +1,15 @@
 """
 Démos des cas délicats et des nouvelles menaces (60 colonnes), sur l'émulateur Kusto local.
 
-    python scripts/cas.py identite | agents-ia | retard | innocent | doublons | format | graphe | dossier | pilotage
+    python scripts/cas.py identite | agents-ia | retard | innocent | doublons | format | graphe | dossier | pilotage | as-code
+    python scripts/cas.py kql det_R14        (le code KQL d'une règle, lu dans la base)
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import textwrap
 from datetime import datetime
@@ -152,9 +154,52 @@ def pilotage() -> None:
     print(f"{LINE}\nDétecter : mesuré. Prendre en charge : simulé.")
 
 
+def kql(name: str = "det_R14") -> None:
+    """Le code tel qu'il est déployé dans la base (.show function), pas le fichier du dépôt."""
+    if not re.fullmatch(r"\w+", name):
+        raise SystemExit("nom de fonction attendu, par exemple det_R14")
+    if name.startswith("det_"):
+        r = K.query(f'DetectionRules | where RuleId == "{name[4:]}"')[0]
+        title(f"{r['RuleId']}  {textwrap.shorten(r['RuleName'], 47, placeholder=' …')}")
+        print(f"{r['Severity']} (risque {r['RiskScore']})  {r['TechniqueId']}  playbook {r['Playbook']}\n{LINE}")
+    f = K.mgmt(f".show function {name}")[0]
+    print(f"{f['Name']}({f['Parameters'][1:-1].replace(', ', ',').replace(',', ', ')})")
+    lines = [l.strip() for l in f["Body"].strip().strip("{}").strip().splitlines() if l.strip()]
+    if name.startswith("det_"):                      # la logique s'arrête au dernier filtre ; la suite met en forme l'alerte
+        last = max(i for i, l in enumerate(lines) if l.startswith("| where"))
+        lines = lines[:last + 1] + ["…"]
+    elif name.startswith("parse_"):                  # l'extraction ; la suite ne fait que nommer les colonnes
+        lines = lines[:next(i for i, l in enumerate(lines) if l.startswith("| project"))] + ["…"]
+    for line in lines:
+        out = textwrap.wrap(textwrap.shorten(line, 190, placeholder=" …"), 50, initial_indent="  ", subsequent_indent="      ", break_long_words=False)
+        for part in out:
+            print(re.sub(r"(\| ?(?:where|summarize|join|lookup|invoke|extend|project|mv-expand|take)\b|\blet\b|\bbetween\b)", "\033[96m\\1\033[0m", part))
+
+
+def as_code() -> None:
+    root = Path(__file__).resolve().parents[1]
+    load = lambda p: json.loads(p.read_text(encoding="utf-8"))
+    title("Le SIEM, en code (dossier fabric/)")
+    detail = {
+        "KQLDatabase": lambda d: f"{len(re.findall(r'(?m)^[.]', (d / 'DatabaseSchema.kql').read_text(encoding='utf-8')))} commandes",
+        "KQLDashboard": lambda d: f"{len(load(d / 'RealTimeDashboard.json')['tiles'])} tuiles",
+        "SemanticModel": lambda d: f"{len(list(d.glob('definition/tables/*.tmdl')))} tables",
+        "Report": lambda d: f"{len(list(d.glob('definition/pages/*/page.json')))} pages"}
+    for f in sorted((root / "fabric").rglob(".platform")):
+        meta = load(f)["metadata"]
+        print(f"  {meta['type']:<14} {meta['displayName']:<18} {detail.get(meta['type'], lambda d: '')(f.parent)}")
+    ci, cd = ((root / ".github/workflows" / n).read_text(encoding="utf-8") for n in ("ci.yml", "cd.yml"))
+    jobs = len(re.findall(r"(?m)^    runs-on:", ci)) - 1 + len(re.findall(r"\{seed:", ci))
+    print(f"{LINE}\nCI  à chaque push : {jobs} contrôles sur GitHub Actions")
+    print(f"CD  à la demande  : {re.search(r'options: .(.*?).$', cd, re.M)[1].replace(', ', ' ou ')}, avec fabric-cicd")
+    cases = len(re.findall(r"(?m)^@case", (root / "tests/test_cas_delicats.py").read_text(encoding="utf-8")))
+    print(f"{LINE}\nTests : {K.query('DetectionRules | count')[0]['Count']} règles, {cases} cas délicats")
+
+
 DEMOS = {"identite": identite, "agents-ia": agents_ia, "retard": retard, "innocent": innocent, "doublons": doublons,
-         "format": format_, "graphe": graphe, "dossier": dossier, "pilotage": pilotage}
+         "format": format_, "graphe": graphe, "dossier": dossier, "pilotage": pilotage,
+         "kql": kql, "as-code": as_code}
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in DEMOS:
+    if len(sys.argv) < 2 or sys.argv[1] not in DEMOS:
         raise SystemExit(f"usage : python scripts/cas.py {' | '.join(DEMOS)}")
-    DEMOS[sys.argv[1]]()
+    DEMOS[sys.argv[1]](*sys.argv[2:])

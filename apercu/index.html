@@ -75,7 +75,7 @@ const FIXED=["linux_sshd","nginx_access","windows_security","paloalto","entra_id
 let D,page,entity="",timer;
 const el=(t,a={},...k)=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);k.forEach(c=>e.append(c));return e};
 const isT=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\dT/.test(v), num=v=>typeof v==="number";
-const hm=v=>new Date(v).toISOString().slice(11,16), dm=v=>new Date(v).toISOString().slice(5,16).replace("T"," ").replace("-","/");
+const hm=v=>new Date(v).toISOString().slice(11,16), dm=v=>new Date(v).toISOString().replace(/^\d+-(\d+)-(\d+)T(.{5}).*/,"$2/$1 $3");
 const fmt=n=>Math.abs(n)>=1e4?new Intl.NumberFormat("fr",{notation:"compact",maximumFractionDigits:1}).format(n):new Intl.NumberFormat("fr",{maximumFractionDigits:1}).format(n);
 const tip=(e,t)=>{const T=$("#tip");if(!t){T.style.display="none";return}T.textContent=t;T.style.display="block";T.style.left=Math.min(innerWidth-T.offsetWidth-12,e.clientX+14)+"px";T.style.top=Math.min(innerHeight-T.offsetHeight-12,e.clientY+14)+"px"};
 const hover=(n,t)=>{n.addEventListener("mousemove",e=>tip(e,t));n.addEventListener("mouseleave",()=>tip())};
@@ -93,7 +93,7 @@ table(b,d,o){const t=document.createElement("table"),h=t.createTHead().insertRow
   if(nc[i])c.className="n";if(isT(v)){c.className="t";c.textContent=dm(v)}
   else if(STATUS[v]){const s=document.createElement("span"),k=document.createElement("i");s.className="pill";k.style.background=`var(--${STATUS[v]})`;s.append(k,v);c.append(s)}
   else if(rule){const s=document.createElement("span");s.className="hot";s.style.setProperty("--c","var(--critical)");s.textContent=fmt(v);c.append(s)}
-  else c.textContent=v==null?"–":num(v)?fmt(v):typeof v==="object"?JSON.stringify(v):String(v)})});b.append(t)},
+  else{if(typeof v==="string"&&v.length<19&&!v.includes(" "))c.className="t";c.textContent=v==null?"–":num(v)?fmt(v):typeof v==="object"?JSON.stringify(v):String(v)}})});b.append(t)},
 bar(b,d){const ci=d.columns.findIndex((_,i)=>d.rows.some(r=>!num(r[i]))),vi=d.columns.findIndex((_,i)=>d.rows.every(r=>num(r[i])));const rows=d.rows.slice(0,24);const [W,H]=box(b),s=el("svg",{viewBox:`0 0 ${W} ${H}`}),z=big();
  const lw=Math.min(W*.42,Math.max(...rows.map(r=>String(r[ci]).length))*7.4*z+14),mx=nice(Math.max(...rows.map(r=>r[vi]))),bh=H/rows.length,th=Math.min(24*z,bh-4);
  rows.forEach((r,i)=>{const y=i*bh+(bh-th)/2,w=Math.max(2,(W-lw-64*z)*r[vi]/mx),g=el("g");g.append(el("path",{d:`M${lw} ${y}h${Math.max(0,w-4)}q4 0 4 4v${th-8}q0 4 -4 4h${-Math.max(0,w-4)}z`,fill:"var(--s1)"}));
@@ -142,7 +142,7 @@ async function fill(sec,t){const b=$(".body",sec);try{const r=await fetch(`/tile
  sec.querySelectorAll(".leg").forEach(l=>l.remove());const top=b.scrollTop;b.replaceChildren();if(!d.rows.length){b.textContent="Aucune ligne sur la période";return}(draw[t.visualType]||draw.table)(b,d,t.visualOptions||{});b.scrollTop=top}
  catch(e){b.innerHTML="";const p=document.createElement("div");p.className="err";p.textContent=e.message;b.append(p)}}
 function show(p){page=p;tip();[...$("#tabs").children].forEach(x=>x.setAttribute("aria-selected",x.dataset.id===p));const pick=args.get("tiles")?.split("|"),M=$("#main");M.replaceChildren();
- let tiles=D.tiles.filter(t=>pick?pick.some(q=>t.title.startsWith(q)):t.pageId===p);if(pick)tiles.sort((a,b)=>pick.findIndex(q=>a.title.startsWith(q))-pick.findIndex(q=>b.title.startsWith(q)));
+ let tiles=pick?pick.map(q=>D.tiles.find(t=>t.title===q)||D.tiles.find(t=>t.title.startsWith(q))).filter(Boolean):D.tiles.filter(t=>t.pageId===p);
  $("#entl").hidden=!D.parameters[1].showOnPages.pageIds.includes(p);
  tiles.forEach((t,i)=>{const s=document.createElement("section"),l=t.layout;s.style.gridArea=`${l.y+1}/${l.x+1}/span ${l.height}/span ${l.width}`;if(pick)s.style.height=(args.get("h")?.split(",")[i]||430)+"px";
   const b=document.createElement("div");b.className="body"+(["table","card","markdownCard"].includes(t.visualType)?"":" chart");

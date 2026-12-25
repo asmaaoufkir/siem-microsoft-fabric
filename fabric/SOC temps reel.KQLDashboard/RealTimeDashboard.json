@@ -1234,7 +1234,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"entra_id\" and isnotempty(SessionId) and EventResult == \"Success\"\n| summarize Pays = strcat_array(make_set(SrcCountry), \" -> \"), Adresses = dcount(SrcIpAddr), n = dcount(SrcCountry) by TargetUsername, SessionId\n| where n > 1 | project TargetUsername, SessionId, Pays, Adresses",
+      "text": "SecurityEvents | where TimeGenerated between (_startTime .. _endTime) | where SourceType == \"entra_id\" and isnotempty(SessionId) and EventResult == \"Success\"\n| summarize Debut = min(TimeGenerated), Ips = make_set(SrcIpAddr) by TargetUsername, SessionId, SrcCountry | order by Debut asc\n| summarize Pays = strcat_array(make_list(SrcCountry), \" -> \"), Adresses = sum(array_length(Ips)), n = count() by TargetUsername, SessionId\n| where n > 1 | project TargetUsername, SessionId, Pays, Adresses",
       "usedVariables": [
         "_startTime",
         "_endTime"

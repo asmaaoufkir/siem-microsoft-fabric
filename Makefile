@@ -1,7 +1,7 @@
 # SIEM sur Microsoft Fabric : commandes locales (émulateur Kusto) et démos.
 # Le déploiement dans Fabric se fait avec le notebook dist/nb_soc_deploy.ipynb.
 
-.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator apercu cas-delicats identite agents-ia retard innocent doublons format graphe dossier pilotage
+.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator apercu cas-delicats kql as-code identite agents-ia retard innocent doublons format graphe dossier pilotage
 
 help:
 	@echo "Commandes :"
@@ -36,6 +36,8 @@ help:
 	@echo "  make graphe - chemin d'attaque trouvé par un graphe KQL"
 	@echo "  make dossier - dossier d'enquête en JSON pour l'analyste ou l'agent"
 	@echo "  make pilotage - délais du SOC comparés aux objectifs"
+	@echo "  make kql F=det_R14 - code KQL d'une règle, lu dans la base"
+	@echo "  make as-code   - éléments Fabric versionnés, CI et CD"
 	@echo "  make cas-delicats - 17 tests de ce qui casse un SIEM"
 	@echo "  make apercu    - tableaux de bord dans le navigateur (local)"
 
@@ -111,5 +113,8 @@ cas-delicats:
 apercu:
 	python apercu/serve.py
 
-identite agents-ia retard innocent doublons format graphe dossier pilotage:
+identite agents-ia retard innocent doublons format graphe dossier pilotage as-code:
 	@python3 scripts/cas.py $@ 2>/dev/null || python scripts/cas.py $@
+
+kql:
+	@python3 scripts/cas.py kql $(F) 2>/dev/null || python scripts/cas.py kql $(F)

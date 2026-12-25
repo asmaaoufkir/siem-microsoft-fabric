@@ -28,7 +28,8 @@
         | extend Anchor = row_window_session(TimeGenerated, 2h, 1h, DvcHostname != prev(DvcHostname)) | distinct DvcHostname, Anchor;
     let steps = sig
         | join kind=inner anchor on DvcHostname
-        | where TimeGenerated between (Anchor - 2h .. Anchor + 2h)
+        // 30 min avant l'entrée : au-delà, un échec de connexion banal passerait pour le début de l'intrusion
+        | where TimeGenerated between (Anchor - 30m .. Anchor + 2h)
         | summarize T = min(TimeGenerated), N = count_distinct(EventId) by DvcHostname, Anchor, TacticName;
     steps
     | lookup (steps | summarize Start = min(T) by DvcHostname, Anchor) on DvcHostname, Anchor

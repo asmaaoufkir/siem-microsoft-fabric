@@ -97,7 +97,8 @@ TILES = [
      "| summarize Mo = round(sum(SrcBytes) / 1048576.0, 1) by bin(TimeGenerated, 1h), AppName", {}),
     ("identite", "Sessions cloud vues depuis plusieurs pays", "table", 0, 10, 12, 6,
      f'{EVENTS} | where SourceType == "entra_id" and isnotempty(SessionId) and EventResult == "Success"\n'
-     "| summarize Pays = strcat_array(make_set(SrcCountry), \" -> \"), Adresses = dcount(SrcIpAddr), n = dcount(SrcCountry) by TargetUsername, SessionId\n"
+     "| summarize Debut = min(TimeGenerated), Ips = make_set(SrcIpAddr) by TargetUsername, SessionId, SrcCountry | order by Debut asc\n"
+     "| summarize Pays = strcat_array(make_list(SrcCountry), \" -> \"), Adresses = sum(array_length(Ips)), n = count() by TargetUsername, SessionId\n"
      "| where n > 1 | project TargetUsername, SessionId, Pays, Adresses", {}),
     ("identite", "Consentements OAuth", "table", 12, 10, 12, 6,
      f'{EVENTS} | where EventType == "OAuthConsent"\n'
