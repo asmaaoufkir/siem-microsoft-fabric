@@ -312,9 +312,8 @@ def cout_des_tuiles(k):
         k.query(head + q["text"])                                         # une tuile en erreur fait échouer le cas
     raw = [q["text"] for q in board["queries"] if "SecurityEvents" in q["text"] and not any(w in q["text"] for w in ("_startTime", "ago("))]
     assert total > 6000 and raw == [], (total, raw)
-    for _ in range(12):                                                   # Fabric publie l'historique des requêtes avec retard
-        if len(top := cost_report(k, 5)) == 5:
-            break
+    limit = time.time() + 150                                             # l'historique est publié par paquets, environ une fois par minute
+    while len(top := cost_report(k, 5)) < 5 and time.time() < limit:
         time.sleep(5)
     assert len(top) == 5 and top[0]["CpuSec"] > 0, ("rapport de coût", top)
 
