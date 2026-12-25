@@ -104,10 +104,10 @@ SecurityEvents | where EventResult == "Failure" | summarize failures = count_dis
 
 | Mesure | v1 (17/12/2026) | v2 (25/12/2026) |
 |---|---|---|
-| Lignes brutes = normalisées + rejetées | 5 146 = 5 106 + 40 | 6 630 = 6 494 + 136 |
+| Lignes brutes = normalisées + rejetées | 5 146 = 5 106 + 40 | 6 657 = 6 512 + 145 |
 | Sources | 4 | 6 |
 | Règles déclenchées | 12 sur 12 | 21 sur 21 |
-| Alertes → incidents | 32 → 8 | 53 → 18 |
+| Alertes → incidents | 32 → 8 | 52 → 20 |
 | Cas délicats testés | 0 | 18 sur 18 |
 | Pages du tableau de bord temps réel | 3 | 6 |
 | Pages Power BI | 4 | 7 |

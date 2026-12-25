@@ -195,7 +195,7 @@
         "xColumnTitle": "",
         "yColumnTitle": "",
         "heatMap__dataColumn": "Signals",
-        "heatMap__colorPaletteKey": "red"
+        "heatMap__colorPaletteKey": "orange"
       },
       "queryRef": {
         "kind": "query",
@@ -806,7 +806,7 @@
     {
       "id": "ef1b75cd-8925-5e70-bdc2-26f5f09fdb6d",
       "title": "Alertes par heure et par gravité",
-      "visualType": "stackedarea",
+      "visualType": "stackedcolumn",
       "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
       "layout": {
         "x": 0,
@@ -821,8 +821,8 @@
       }
     },
     {
-      "id": "fdf986a6-1453-59e8-904c-f5e7f6ef5bc9",
-      "title": "Délai de détection moyen par règle (min)",
+      "id": "8cbf5388-d92b-5112-8237-5f82dea8ea23",
+      "title": "Délai de détection : les 10 règles les plus lentes (min)",
       "visualType": "bar",
       "pageId": "6aba1bf2-7934-51a5-af37-6d3e7bc6169a",
       "layout": {
@@ -834,7 +834,7 @@
       "visualOptions": {},
       "queryRef": {
         "kind": "query",
-        "queryId": "4c8885de-526b-53d4-9c87-4a27df09e817"
+        "queryId": "c7ecf7a8-83df-54df-b096-cf0fb1d8ddb0"
       }
     },
     {
@@ -1004,7 +1004,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | project AlertTime, Severity, RiskScore, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50",
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | project AlertTime, ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse'), RiskScore, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50",
       "usedVariables": [
         "_startTime",
         "_endTime"
@@ -1016,7 +1016,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by Severity",
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse')",
       "usedVariables": [
         "_startTime",
         "_endTime"
@@ -1028,7 +1028,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "tactic_timeline(_startTime, _endTime, 30m) | order by Slot asc | project Heure = Slot, Tactic, Signals",
+      "text": "tactic_timeline(_startTime, _endTime, 30m) | order by Tactic desc, Slot asc | project Heure = Slot, Tactic, Signals",
       "usedVariables": [
         "_startTime",
         "_endTime"
@@ -1064,7 +1064,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "incidents() | order by LastSeen desc | project LastSeen, IncidentEntity, Severity, AlertCount, Tactics, Rules, AssetRole",
+      "text": "incidents() | order by LastSeen desc | project LastSeen, IncidentEntity, ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse'), AlertCount, Tactics, Rules, AssetRole",
       "usedVariables": []
     },
     {
@@ -1258,7 +1258,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | where RuleId in (\"R12\", \"R13\", \"R14\", \"R15\", \"R16\", \"R17\", \"R18\")\n| project AlertTime, Severity, RiskScore, RuleName, Entity, Evidence = tostring(Evidence) | order by AlertTime desc",
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | where RuleId in (\"R12\", \"R13\", \"R14\", \"R15\", \"R16\", \"R17\", \"R18\")\n| project AlertTime, ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse'), RiskScore, RuleName, Entity, Evidence = tostring(Evidence) | order by AlertTime desc",
       "usedVariables": [
         "_startTime",
         "_endTime"
@@ -1345,7 +1345,7 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "soc_metrics() | order by Priority asc",
+      "text": "soc_metrics() | order by Priority asc | extend ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse') | project-away Severity | project-reorder Priority, ['Gravité']",
       "usedVariables": []
     },
     {
@@ -1354,19 +1354,19 @@
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by bin(AlertTime, 1h), Severity",
+      "text": "Alerts | where AlertTime between (_startTime .. _endTime) | summarize Alertes = count() by bin(AlertTime, 1h), ['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse')",
       "usedVariables": [
         "_startTime",
         "_endTime"
       ]
     },
     {
-      "id": "4c8885de-526b-53d4-9c87-4a27df09e817",
+      "id": "c7ecf7a8-83df-54df-b096-cf0fb1d8ddb0",
       "dataSource": {
         "kind": "inline",
         "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
       },
-      "text": "alerts_enriched() | where AlertTime between (_startTime .. _endTime) | summarize Minutes = round(avg(DetectionDelayMin), 1) by RuleId | order by Minutes desc",
+      "text": "alerts_enriched() | where AlertTime between (_startTime .. _endTime) | summarize Minutes = round(avg(DetectionDelayMin), 1) by RuleId | top 10 by Minutes desc",
       "usedVariables": [
         "_startTime",
         "_endTime"

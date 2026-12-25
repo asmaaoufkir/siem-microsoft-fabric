@@ -15,6 +15,8 @@ NS = uuid.NAMESPACE_URL
 W = "_startTime, _endTime"
 EVENTS = "SecurityEvents | where TimeGenerated between (_startTime .. _endTime)"
 ALERTS = "Alerts | where AlertTime between (_startTime .. _endTime)"
+# Fabric colorie d'office les lignes contenant « High » ou « Critical » (fond noir, sans réglage pour l'éviter) : gravités en français
+GRAVITE = "['Gravité'] = case(Severity == 'Critical', 'Critique', Severity == 'High', 'Élevée', Severity == 'Medium', 'Moyenne', 'Basse')"
 
 # Entité proposée dans le filtre de la page Chasse : les plus risquées d'abord
 ENTITIES = "entity_risk(7d) | top 30 by RiskIndex desc | project Entity"
@@ -31,7 +33,12 @@ def uid(*parts: object) -> str:
     return str(uuid.uuid5(NS, "/".join(map(str, parts))))
 
 
+PALETTES = {"blue", "green", "purple", "orange", "pink", "yellow"}   # seules valeurs acceptées par Fabric (« red » bloque l'ouverture)
+
+
 def heat(x: str, y: str, value: str, palette: str) -> dict:
+    if palette not in PALETTES:
+        raise ValueError(f"palette inconnue de Fabric : {palette}")
     return {"xColumn": x, "yColumn": y, "xColumnTitle": "", "yColumnTitle": "", "heatMap__dataColumn": value, "heatMap__colorPaletteKey": palette}
 
 
@@ -53,17 +60,17 @@ TILES = [
      "| summarize Signals = count() by SrcIpAddr\n| extend g = geo_info_from_ip_address(SrcIpAddr)\n"
      "| project SrcIpAddr, Signals, Latitude = todouble(g.latitude), Longitude = todouble(g.longitude)", BUBBLES),
     ("soc", "Dernières alertes", "table", 0, 9, 16, 9,
-     f"{ALERTS} | project AlertTime, Severity, RiskScore, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50", RISK),
-    ("soc", "Alertes par gravité", "pie", 16, 9, 8, 9, f"{ALERTS} | summarize Alertes = count() by Severity", {}),
+     f"{ALERTS} | project AlertTime, {GRAVITE}, RiskScore, RuleName, Entity, TechniqueId, EventCount | order by AlertTime desc | take 50", RISK),
+    ("soc", "Alertes par gravité", "pie", 16, 9, 8, 9, f"{ALERTS} | summarize Alertes = count() by {GRAVITE}", {}),
     # ------------------------------------------------------------------ 2. l'attaque, étape par étape
     ("attaque", "Tactiques ATT&CK dans le temps (une intrusion allume une colonne)", "heatmap", 0, 0, 24, 8,
-     f"tactic_timeline({W}, 30m) | order by Slot asc | project Heure = Slot, Tactic, Signals", heat("Heure", "Tactic", "Signals", "red")),
+     f"tactic_timeline({W}, 30m) | order by Tactic desc, Slot asc | project Heure = Slot, Tactic, Signals", heat("Heure", "Tactic", "Signals", "orange")),
     ("attaque", "Chemin d'attaque par poste (minutes après le premier signal)", "table", 0, 8, 24, 5,
      f"attack_paths({W}) | order by Tactics desc | project DvcHostname, Tactics, Events, SpanMin, Path", {}),
     ("attaque", "Graphe d'attaque : de l'IP externe à la cible", "table", 0, 13, 12, 8,
      f"attack_graph({W}) | order by Host asc, MinutesAfterEntry asc | project Attacker, Host, Step, Target, MinutesAfterEntry", {}),
     ("attaque", "Incidents corrélés", "table", 12, 13, 12, 8,
-     "incidents() | order by LastSeen desc | project LastSeen, IncidentEntity, Severity, AlertCount, Tactics, Rules, AssetRole", {}),
+     f"incidents() | order by LastSeen desc | project LastSeen, IncidentEntity, {GRAVITE}, AlertCount, Tactics, Rules, AssetRole", {}),
     # ------------------------------------------------------------------ 3. chasse
     ("chasse", "Attaquants externes classés par risque", "table", 0, 0, 14, 8,
      f"attackers({W}) | top 25 by Risk desc | project SrcIpAddr, Country, Risk, Foothold, Tactics, Sources, Signals, Techniques",
@@ -105,7 +112,7 @@ TILES = [
      "| project TimeGenerated, TargetUsername, AppName, Permissions = tostring(AdditionalFields.permissions), ['Éditeur vérifié'] = tostring(AdditionalFields.publisher_verified)", {}),
     ("identite", "Alertes identité et IA", "table", 0, 16, 24, 6,
      f'{ALERTS} | where RuleId in ("R12", "R13", "R14", "R15", "R16", "R17", "R18")\n'
-     "| project AlertTime, Severity, RiskScore, RuleName, Entity, Evidence = tostring(Evidence) | order by AlertTime desc", RISK),
+     f"| project AlertTime, {GRAVITE}, RiskScore, RuleName, Entity, Evidence = tostring(Evidence) | order by AlertTime desc", RISK),
     # ------------------------------------------------------------------ 5. le SIEM est-il fiable ?
     ("sante", "Santé des sources", "table", 0, 0, 24, 6, "source_health() | order by SourceType asc",
      {"colorRulesDisabled": False, "colorRules": [color("MinutesSilent", 15, "red"), color("ParseErrorPct", 1, "yellow")]}),
@@ -124,11 +131,11 @@ TILES = [
     ("pilotage", "", "markdownCard", 0, 0, 24, 2,
      "**Prise en charge simulée.** Les statuts, analystes et délais de traitement viennent de `simulate_triage()` : ils montrent les indicateurs, "
      "pas le travail d'une vraie équipe. Les délais de **détection** sont mesurés.", {}),
-    ("pilotage", "Objectifs de service par priorité (minutes)", "table", 0, 2, 24, 5, "soc_metrics() | order by Priority asc", {}),
-    ("pilotage", "Alertes par heure et par gravité", "stackedarea", 0, 7, 12, 7,
-     f"{ALERTS} | summarize Alertes = count() by bin(AlertTime, 1h), Severity", {}),
-    ("pilotage", "Délai de détection moyen par règle (min)", "bar", 12, 7, 12, 7,
-     f"alerts_enriched() | where AlertTime between (_startTime .. _endTime) | summarize Minutes = round(avg(DetectionDelayMin), 1) by RuleId | order by Minutes desc", {}),
+    ("pilotage", "Objectifs de service par priorité (minutes)", "table", 0, 2, 24, 5, f"soc_metrics() | order by Priority asc | extend {GRAVITE} | project-away Severity | project-reorder Priority, ['Gravité']", {}),
+    ("pilotage", "Alertes par heure et par gravité", "stackedcolumn", 0, 7, 12, 7,
+     f"{ALERTS} | summarize Alertes = count() by bin(AlertTime, 1h), {GRAVITE}", {}),
+    ("pilotage", "Délai de détection : les 10 règles les plus lentes (min)", "bar", 12, 7, 12, 7,
+     f"alerts_enriched() | where AlertTime between (_startTime .. _endTime) | summarize Minutes = round(avg(DetectionDelayMin), 1) by RuleId | top 10 by Minutes desc", {}),
     ("pilotage", "Alertes par analyste", "bar", 0, 14, 8, 7,
      'alerts_enriched() | summarize Alertes = count() by Analyste = iff(isempty(Analyst), "non attribuée", Analyst) | order by Alertes desc', {}),
     ("pilotage", "Verdicts", "pie", 8, 14, 6, 7,

@@ -242,9 +242,9 @@ PAGES = [
     ("sante", "Santé du SIEM", [
         visual("tableEx", "Sources : fraîcheur, latence, parsing", 20, 20, 1240, 190, Values=columns(
             "SourceHealth", "SourceType", "Health", "LastEvent", "MinutesSilent", "Events24h", "P95LagSeconds", "ParseErrors24h", "ParseErrorPct")),
-        visual("cardVisual", "Qualité des détections", 20, 230, 300, 470, Data=[
+        visual("cardVisual", "Qualité des détections", 20, 230, 1240, 130, Data=[
             mea("DetectionQuality", "Précision des règles"), mea("DetectionRecall", "Rappel des règles"), mea("Alerts", "Techniques ATT&CK détectées")]),
-        visual("tableEx", "Précision par règle (vérité terrain simulée)", 340, 230, 920, 470, Values=columns(
+        visual("tableEx", "Précision par règle (vérité terrain simulée)", 20, 380, 1240, 320, Values=columns(
             "DetectionQuality", "RuleId", "RuleName", "EventsFired", "TruePositives", "FalsePositives", "PrecisionPct")),
     ]),
 ]

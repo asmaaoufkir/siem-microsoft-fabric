@@ -1,7 +1,7 @@
 {
-  "bronze_rows": 6630,
-  "silver_rows": 6494,
-  "parse_error_rows": 136,
+  "bronze_rows": 6657,
+  "silver_rows": 6512,
+  "parse_error_rows": 145,
   "by_source": [
     {
       "SourceType": "ai_gateway",
@@ -9,27 +9,27 @@
     },
     {
       "SourceType": "entra_id",
-      "Events": 603
+      "Events": 597
     },
     {
       "SourceType": "linux_sshd",
-      "Events": 806
+      "Events": 811
     },
     {
       "SourceType": "nginx_access",
-      "Events": 2538
+      "Events": 2529
     },
     {
       "SourceType": "paloalto",
-      "Events": 1028
+      "Events": 1034
     },
     {
       "SourceType": "windows_security",
-      "Events": 769
+      "Events": 791
     }
   ],
   "geo_resolved_pct": 100.0,
-  "alerts": 53,
+  "alerts": 52,
   "alerts_by_rule": [
     {
       "RuleId": "R01",
@@ -77,7 +77,7 @@
     },
     {
       "RuleId": "R12",
-      "Alerts": 5
+      "Alerts": 4
     },
     {
       "RuleId": "R13",
@@ -152,10 +152,10 @@
     {
       "RuleId": "R05",
       "RuleName": "Poste sur un chemin d'attaque (3 tactiques ou plus)",
-      "EventsFired": 87,
+      "EventsFired": 89,
       "TruePositives": 87,
-      "FalsePositives": 0,
-      "PrecisionPct": 100.0
+      "FalsePositives": 2,
+      "PrecisionPct": 97.8
     },
     {
       "RuleId": "R06",
@@ -478,23 +478,23 @@
   ],
   "silent_sources": [
     {
-      "AlertTime": "2026-12-24T22:13:00Z",
-      "Entity": "nginx_access",
-      "Evidence": {
-        "cause": "logs reçus mais illisibles : format changé ?",
-        "silent_minutes": 10.0,
-        "expected_events": 10.0,
-        "last_event_id": "0348d2b473933481a3f90667fa09e109d70993e889d395be69d6f76c7d96e737"
-      }
-    },
-    {
-      "AlertTime": "2026-12-24T13:43:00Z",
+      "AlertTime": "2026-12-24T22:18:00Z",
       "Entity": "windows_security",
       "Evidence": {
         "cause": "plus aucun log reçu",
-        "silent_minutes": 40.0,
-        "expected_events": 10.8,
-        "last_event_id": "cf54511b4af4c1f87ffd5ac6028af6ce93a4440e798f46e6c28409468509935a"
+        "silent_minutes": 28.0,
+        "expected_events": 15.0,
+        "last_event_id": "78b1287e11fa7b59ce0b103422b6d747f13e0f3eead8394b2f0a937cdb4da373"
+      }
+    },
+    {
+      "AlertTime": "2026-12-25T07:18:00Z",
+      "Entity": "nginx_access",
+      "Evidence": {
+        "cause": "logs reçus mais illisibles : format changé ?",
+        "silent_minutes": 25.0,
+        "expected_events": 25.0,
+        "last_event_id": "b6694733184da10cb84c5e186eeca0aff53890a820ec2939510d19dee957447e"
       }
     }
   ],
@@ -636,7 +636,7 @@
       "Rules": "R12"
     }
   ],
-  "incidents": 18,
+  "incidents": 20,
   "top_risk": [
     {
       "Entity": "ws-dev-12",
@@ -675,74 +675,74 @@
       "AssetRole": ""
     },
     {
-      "Entity": "2400:3200::fff",
-      "RiskIndex": 175.0,
+      "Entity": "srv-file-02",
+      "RiskIndex": 166.0,
       "RiskLevel": "High",
-      "Rules": 3,
-      "Alerts": 3,
-      "Criticality": 1,
-      "AssetRole": ""
+      "Rules": 1,
+      "Alerts": 1,
+      "Criticality": 4,
+      "AssetRole": "Serveur de fichiers"
     }
   ],
   "source_health": [
     {
       "SourceType": "ai_gateway",
-      "Events24h": 750,
+      "Events24h": 749,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
-      "P95LagSeconds": 5.9,
+      "P95LagSeconds": 5.8,
       "Duplicates24h": 6,
       "SkewedEvents": 0,
       "Health": "OK"
     },
     {
       "SourceType": "entra_id",
-      "Events24h": 603,
+      "Events24h": 595,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
-      "P95LagSeconds": 5.8,
-      "Duplicates24h": 8,
-      "SkewedEvents": 0,
-      "Health": "OK"
-    },
-    {
-      "SourceType": "linux_sshd",
-      "Events24h": 806,
-      "ParseErrors24h": 24,
-      "ParseErrorPct": 2.89,
-      "P95LagSeconds": 2479.6,
-      "Duplicates24h": 8,
-      "SkewedEvents": 0,
-      "Health": "Parsing"
-    },
-    {
-      "SourceType": "nginx_access",
-      "Events24h": 2537,
-      "ParseErrors24h": 112,
-      "ParseErrorPct": 4.23,
-      "P95LagSeconds": 5.8,
-      "Duplicates24h": 26,
-      "SkewedEvents": 0,
-      "Health": "Parsing"
-    },
-    {
-      "SourceType": "paloalto",
-      "Events24h": 1027,
-      "ParseErrors24h": 0,
-      "ParseErrorPct": 0.0,
-      "P95LagSeconds": 5.8,
+      "P95LagSeconds": 5.9,
       "Duplicates24h": 2,
       "SkewedEvents": 0,
       "Health": "OK"
     },
     {
-      "SourceType": "windows_security",
-      "Events24h": 769,
+      "SourceType": "linux_sshd",
+      "Events24h": 810,
+      "ParseErrors24h": 27,
+      "ParseErrorPct": 3.23,
+      "P95LagSeconds": 2479.6,
+      "Duplicates24h": 13,
+      "SkewedEvents": 0,
+      "Health": "Parsing"
+    },
+    {
+      "SourceType": "nginx_access",
+      "Events24h": 2523,
+      "ParseErrors24h": 118,
+      "ParseErrorPct": 4.47,
+      "P95LagSeconds": 5.9,
+      "Duplicates24h": 24,
+      "SkewedEvents": 0,
+      "Health": "Parsing"
+    },
+    {
+      "SourceType": "paloalto",
+      "Events24h": 1033,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
-      "P95LagSeconds": 5.8,
-      "Duplicates24h": 9,
-      "SkewedEvents": 9,
+      "P95LagSeconds": 6.0,
+      "Duplicates24h": 8,
+      "SkewedEvents": 0,
+      "Health": "OK"
+    },
+    {
+      "SourceType": "windows_security",
+      "Events24h": 789,
+      "ParseErrors24h": 0,
+      "ParseErrorPct": 0.0,
+      "P95LagSeconds": 5.9,
+      "Duplicates24h": 10,
+      "SkewedEvents": 8,
       "Health": "OK"
     }
   ],
@@ -754,11 +754,11 @@
       "Acked": 4,
       "Closed": 4,
       "FalsePositives": 0,
-      "MttdMin": 15.8,
-      "MttaMin": 12.5,
+      "MttdMin": 27.8,
+      "MttaMin": 11.0,
       "AckTargetMin": 15,
-      "SlaPct": 75.0,
-      "MttrMin": 108.5
+      "SlaPct": 50.0,
+      "MttrMin": 99.5
     },
     {
       "Priority": "P2",
@@ -767,24 +767,24 @@
       "Acked": 13,
       "Closed": 13,
       "FalsePositives": 0,
-      "MttdMin": 16.1,
-      "MttaMin": 39.4,
+      "MttdMin": 16.2,
+      "MttaMin": 31.1,
       "AckTargetMin": 60,
       "SlaPct": 100.0,
-      "MttrMin": 121.9
+      "MttrMin": 96.8
     },
     {
       "Priority": "P3",
       "Severity": "Medium",
-      "AlertCount": 31,
-      "Acked": 30,
-      "Closed": 30,
+      "AlertCount": 30,
+      "Acked": 29,
+      "Closed": 29,
       "FalsePositives": 0,
-      "MttdMin": 11.8,
-      "MttaMin": 148.6,
+      "MttdMin": 11.9,
+      "MttaMin": 182.1,
       "AckTargetMin": 480,
       "SlaPct": 100.0,
-      "MttrMin": 217.9
+      "MttrMin": 268.6
     }
   ],
   "attack_graph": [
@@ -853,11 +853,12 @@
   ],
   "auth_pivot_benign": 0,
   "attackers_benign": 0,
-  "materialized_view_events": 6494,
+  "materialized_view_events": 6512,
   "anomaly_series": 3,
   "checks": {
     "aucune ligne perdue (silver + rejets = bronze)": true,
     "vue matérialisée cohérente avec silver": true,
+    "chaque alerte a un identifiant unique": true,
     "les 21 règles se déclenchent": true,
     "précision >= 95 % par règle": true,
     "rappel >= 80 % par règle": true,
@@ -865,6 +866,6 @@
     "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": true,
     "chaque attaque injectée est détectée": true
   },
-  "run_at_utc": "2026-12-25T00:28:00+00:00",
-  "duration_s": 60
+  "run_at_utc": "2026-12-25T09:18:00+00:00",
+  "duration_s": 126
 }

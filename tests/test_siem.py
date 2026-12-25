@@ -85,6 +85,7 @@ def main() -> int:
     checks = {
         "aucune ligne perdue (silver + rejets = bronze)": silver + errors == result["bronze_rows"],
         "vue matérialisée cohérente avec silver": result["materialized_view_events"] == silver,
+        "chaque alerte a un identifiant unique": one("Alerts | summarize u=count_distinct(AlertId)")["u"] == result["alerts"],
         "les 21 règles se déclenchent": [r["RuleId"] for r in result["alerts_by_rule"]] == RULES,
         f"précision >= {MIN_PRECISION} % par règle": all(r["PrecisionPct"] >= MIN_PRECISION for r in result["detection_quality"]),
         f"rappel >= {MIN_RECALL} % par règle": len(result["detection_recall"]) == 19 and all(r["RecallPct"] >= MIN_RECALL for r in result["detection_recall"]),

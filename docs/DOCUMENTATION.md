@@ -186,7 +186,9 @@ python tests/test_cas_delicats.py
 python tests/test_artifacts.py
 ```
 
-**Derniers résultats** (24 h simulées, tirage 7) : 6 630 lignes brutes = 6 494 normalisées + 136 rejetées ; 21 règles sur 21 déclenchées ; 53 alertes regroupées en 18 incidents ; 18 cas délicats sur 18.
+**Derniers résultats** (24 h simulées, tirage 7) : 6 657 lignes brutes = 6 512 normalisées + 145 rejetées ; 21 règles sur 21 déclenchées ; 52 alertes regroupées en 20 incidents ; 18 cas délicats sur 18. Les totaux varient un peu selon l'heure du test, car l'activité simulée suit les heures de bureau ; `tests/last_results.json` garde la dernière exécution.
+
+**Dans l'essai Fabric** (données de la v1 conservées, plus 24 h de v2, le 25/12/2026) : 11 982 lignes brutes = 11 812 normalisées + 170 rejetées ; 94 alertes, dont 11 critiques ; 29 incidents. Première installation : 94 commandes KQL, 1 min 31 s. Deux relances ensuite : mêmes totaux, donc aucun doublon.
 Ils prouvent la **logique** des règles, pas le taux de faux positifs sur un trafic réel. Avant une mise en production : faire tourner les règles sans notification quelques jours et régler les seuils.
 
 ## 12. Limites

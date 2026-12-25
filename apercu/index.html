@@ -68,7 +68,7 @@ body.v header{padding:20px 26px 8px}
 <script>
 const $=(s,r=document)=>r.querySelector(s), args=new URLSearchParams(location.search), NS="http://www.w3.org/2000/svg";
 const SERIES=["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"].map(v=>`var(${v})`);
-const STATUS={Critical:"critical",High:"serious",Medium:"warning",OK:"good",Silent:"critical",Parsing:"warning",Lag:"serious","DÉTECTÉE":"good","NON DÉTECTÉE":"critical",
+const STATUS={Critical:"critical",High:"serious",Medium:"warning",Critique:"critical","Élevée":"serious",Moyenne:"warning",OK:"good",Silent:"critical",Parsing:"warning",Lag:"serious","DÉTECTÉE":"good","NON DÉTECTÉE":"critical",
  COMPROMIS:"critical",SPRAY:"serious","FORCE BRUTE":"warning","BEACON + EXFIL":"critical",BEACON:"serious","CONNECTÉ":"critical"};
 // une couleur par entité, dans un ordre fixe : elle ne change pas quand le filtre change
 const FIXED=["linux_sshd","nginx_access","windows_security","paloalto","entra_id","ai_gateway"];
@@ -99,27 +99,28 @@ bar(b,d){const ci=d.columns.findIndex((_,i)=>d.rows.some(r=>!num(r[i]))),vi=d.co
  rows.forEach((r,i)=>{const y=i*bh+(bh-th)/2,w=Math.max(2,(W-lw-64*z)*r[vi]/mx),g=el("g");g.append(el("path",{d:`M${lw} ${y}h${Math.max(0,w-4)}q4 0 4 4v${th-8}q0 4 -4 4h${-Math.max(0,w-4)}z`,fill:"var(--s1)"}));
   const l=el("text",{x:lw-8,y:y+th/2+4,"text-anchor":"end"});l.textContent=r[ci];const v=el("text",{x:lw+w+7,y:y+th/2+4,class:"v"});v.textContent=fmt(r[vi]);g.append(l,v);hover(g,`${r[ci]} : ${fmt(r[vi])}`);s.append(g)});b.append(s)},
 pie(b,d){const rows=d.rows.filter(r=>r[1]>0),tot=rows.reduce((a,r)=>a+r[1],0),[W,H]=box(b),s=el("svg",{viewBox:`0 0 ${W} ${H}`}),R=Math.min(H/2-6,W*.24),cx=R+14,cy=H/2,z=big();let a=-Math.PI/2;
- const ord=["Critical","High","Medium"];rows.sort((x,y)=>ord.indexOf(x[0])-ord.indexOf(y[0]));
+ const ord=["Critique","Élevée","Moyenne"];rows.sort((x,y)=>ord.indexOf(x[0])-ord.indexOf(y[0]));
  rows.forEach((r,i)=>{const da=r[1]/tot*2*Math.PI,a2=a+Math.min(da,6.2831),P=(q,k)=>`${cx+k*Math.cos(q)} ${cy+k*Math.sin(q)}`,L=da>Math.PI?1:0,c=colorOf(r[0],i);
   const p=el("path",{d:`M${P(a,R)}A${R} ${R} 0 ${L} 1 ${P(a2,R)}L${P(a2,R*.6)}A${R*.6} ${R*.6} 0 ${L} 0 ${P(a,R*.6)}z`,fill:c,stroke:"var(--card)","stroke-width":2});hover(p,`${r[0]} : ${r[1]} (${Math.round(100*r[1]/tot)} %)`);s.append(p);a+=da;
   const y=cy+(i-(rows.length-1)/2)*26*z;s.append(el("rect",{x:cx+R+22,y:y-9,width:11,height:11,rx:3,fill:c}));const t=el("text",{x:cx+R+42,y:y+2,class:"v"});t.textContent=`${r[0]} · ${r[1]}`;s.append(t)});
  b.append(s)},
 line(b,d,o,area){const ti=d.columns.findIndex((_,i)=>d.rows.some(r=>isT(r[i]))),si=d.columns.findIndex((_,i)=>i!==ti&&d.rows.some(r=>typeof r[i]==="string")),vs=d.columns.map((_,i)=>i).filter(i=>d.rows.some(r=>num(r[i])));
  const m=new Map();d.rows.forEach(r=>vs.forEach(v=>{const n=si<0?d.columns[v]:r[si]||"–";if(!m.has(n))m.set(n,new Map());m.get(n).set(+new Date(r[ti]),r[v])}));
- let names=[...m.keys()].sort((a,b)=>{const f=x=>FIXED.includes(x)?FIXED.indexOf(x):["Critical","High","Medium"].includes(x)?["Medium","High","Critical"].indexOf(x):50;return f(a)-f(b)||a.localeCompare(b)});if(si<0)names=vs.map(v=>d.columns[v]);
+ let names=[...m.keys()].sort((a,b)=>{const f=x=>FIXED.includes(x)?FIXED.indexOf(x):["Critique","Élevée","Moyenne"].includes(x)?["Moyenne","Élevée","Critique"].indexOf(x):50;return f(a)-f(b)||a.localeCompare(b)});if(si<0)names=vs.map(v=>d.columns[v]);
  if(names.length>1)legend(b,names);const xs=[...new Set(d.rows.map(r=>+new Date(r[ti])))].sort((a,b)=>a-b),z=big(),[W,H]=box(b),s=el("svg",{viewBox:`0 0 ${W} ${H}`}),L=46*z,B=24*z,step=xs.length>1?Math.min(...xs.slice(1).map((x,i)=>x-xs[i])):1;
  const grid=[];for(let x=xs[0];x<=xs.at(-1);x+=step)grid.push(x);const val=(n,x)=>m.get(n).get(x)||0,tot=grid.map(x=>names.reduce((a,n)=>a+val(n,x),0));
  const mx=nice(area?Math.max(...tot):Math.max(...names.flatMap(n=>grid.map(x=>val(n,x))))),X=x=>L+(W-L-12)*(x-grid[0])/((grid.at(-1)-grid[0])||1),Y=v=>8+(H-B-8)*(1-v/mx);
  [0,.5,1].forEach(f=>{s.append(el("line",{x1:L,x2:W-12,y1:Y(mx*f),y2:Y(mx*f),stroke:"var(--grid)"}));const t=el("text",{x:L-8,y:Y(mx*f)+4,"text-anchor":"end"});t.textContent=fmt(mx*f);s.append(t)});
  const nt=Math.max(2,Math.floor(W/(110*z)));for(let i=0;i<=nt;i++){const x=grid[Math.round(i*(grid.length-1)/nt)],t=el("text",{x:X(x),y:H-5,"text-anchor":i===0?"start":i===nt?"end":"middle"});t.textContent=hm(x);s.append(t)}
- const base=grid.map(()=>0);names.forEach((n,i)=>{const c=colorOf(n,i);if(area){const up=grid.map((x,j)=>base[j]+val(n,x));s.append(el("path",{d:"M"+grid.map((x,j)=>`${X(x)} ${Y(up[j])}`).join("L")+"L"+grid.map((x,j)=>`${X(x)} ${Y(base[j])}`).reverse().join("L")+"z",fill:c,"fill-opacity":.8,stroke:"var(--card)","stroke-width":1.5}));up.forEach((v,j)=>base[j]=v)}
+ const base=grid.map(()=>0);names.forEach((n,i)=>{const c=colorOf(n,i);if(area){const up=grid.map((x,j)=>base[j]+val(n,x)),cw=Math.max(3,(W-L-12)/grid.length-3);if(area==="barres")grid.forEach((x,j)=>val(n,x)&&s.append(el("rect",{x:X(x)-cw/2,y:Y(up[j]),width:cw,height:Y(base[j])-Y(up[j]),fill:c,stroke:"var(--card)","stroke-width":1.5})));else s.append(el("path",{d:"M"+grid.map((x,j)=>`${X(x)} ${Y(up[j])}`).join("L")+"L"+grid.map((x,j)=>`${X(x)} ${Y(base[j])}`).reverse().join("L")+"z",fill:c,"fill-opacity":.8,stroke:"var(--card)","stroke-width":1.5}));up.forEach((v,j)=>base[j]=v)}
   else s.append(el("path",{d:"M"+grid.map(x=>`${X(x)} ${Y(val(n,x))}`).join("L"),fill:"none",stroke:c,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}))});
  const cross=el("line",{y1:8,y2:H-B,stroke:"var(--t2)",visibility:"hidden"}),hit=el("rect",{x:L,y:0,width:W-L,height:H,fill:"transparent"});s.append(cross,hit);
  hit.addEventListener("mousemove",e=>{const r=s.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,x=grid.reduce((a,g)=>Math.abs(X(g)-px)<Math.abs(X(a)-px)?g:a);cross.setAttribute("x1",X(x));cross.setAttribute("x2",X(x));cross.setAttribute("visibility","visible");tip(e,dm(x)+"\n"+names.map(n=>`${n} : ${fmt(val(n,x))}`).join("\n"))});
  hit.addEventListener("mouseleave",()=>{tip();cross.setAttribute("visibility","hidden")});b.append(s)},
 stackedarea(b,d,o){draw.line(b,d,o,true)},
+stackedcolumn(b,d,o){draw.line(b,d,o,"barres")},
 heatmap(b,d,o){const xi=0,yi=1,vi=2,ys=[...new Set(d.rows.map(r=>r[yi]))].sort(),ts=d.rows.map(r=>+new Date(r[xi])),u=[...new Set(ts)].sort((a,b)=>a-b),step=Math.min(...u.slice(1).map((x,i)=>x-u[i])),n=Math.round((u.at(-1)-u[0])/step)+1,z=big(),[W,H]=box(b),s=el("svg",{viewBox:`0 0 ${W} ${H}`});
- const L=Math.min(W*.4,Math.max(...ys.map(y=>y.length))*7.2*z+12),B=22*z,cw=(W-L-6)/n,ch=(H-B)/ys.length,red=o.heatMap__colorPaletteKey==="red",mx=Math.max(...d.rows.map(r=>r[vi]));
+ const L=Math.min(W*.4,Math.max(...ys.map(y=>y.length))*7.2*z+12),B=22*z,cw=(W-L-6)/n,ch=(H-B)/ys.length,red=o.heatMap__colorPaletteKey==="orange",mx=Math.max(...d.rows.map(r=>r[vi]));
  const ramp=red?["#4a1f12","#7a2f17","#a8431c","#cf5820","#e76624","#f3956a"]:["#0e3d7e","#1757ac","#2370cd","#338ced","#6aabf1","#b6d5f8"];
  ys.forEach((y,j)=>{const t=el("text",{x:L-8,y:j*ch+ch/2+4,"text-anchor":"end"});t.textContent=y;s.append(t);for(let i=0;i<n;i++)s.append(el("rect",{x:L+i*cw+1,y:j*ch+1,width:Math.max(1,cw-2),height:ch-2,rx:2,fill:"#202226"}))});
  d.rows.forEach((r,k)=>{const i=Math.round((ts[k]-u[0])/step),j=ys.indexOf(r[yi]),q=Math.min(5,Math.floor(6*Math.log1p(r[vi])/Math.log1p(mx))),c=el("rect",{x:L+i*cw+1,y:j*ch+1,width:Math.max(1,cw-2),height:ch-2,rx:2,fill:ramp[q]});hover(c,`${r[yi]}\n${dm(r[xi])} : ${r[vi]}`);s.append(c)});

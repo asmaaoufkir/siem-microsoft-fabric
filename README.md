@@ -63,7 +63,7 @@ python dashboard/build_dashboard.py; python powerbi/build_powerbi.py; python dep
 |---|---|---|
 | Eventhouse, base, 12 premières règles, tableau de bord et rapport v1 | oui | oui, 17/12/2026 |
 | Attaque en direct | oui | oui, 17/12/2026 |
-| Pipeline planifié toutes les 5 minutes, écriture idempotente | oui | oui, 25/12/2026 |
+| Pipeline planifié toutes les 5 minutes, écriture idempotente | oui | oui, 25/12/2026 : 13 passages sur 13 réussis |
 | Alerte e-mail Activator | requête seulement | oui, 25/12/2026 : règle déclenchée (réception de l'e-mail à confirmer) |
-| Version 2 : 6 sources, 21 règles, 6 et 7 pages | oui | pas encore : notebook à importer |
+| Version 2 : 6 sources, 21 règles, 6 pages temps réel, 7 pages Power BI | oui | oui, 25/12/2026 : installée en 1 min 31 s ; relancée 2 fois, aucun doublon |
 | CD avec fabric-cicd | paramètres vérifiés | pas encore : identité Entra à créer |

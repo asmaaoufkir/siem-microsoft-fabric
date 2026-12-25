@@ -109,11 +109,13 @@ def deploy(root: Path, workspace_id: str, fabric_token, kusto_token, history_hou
     for script in sorted((root / "kql").glob("*.kql")):
         print(f"KQL {script.name} : {k.run_script(script.read_text(encoding='utf-8'))} commandes")
 
-    # Base neuve, ou dernière simulation trop ancienne : une journée complète est rejouée (l'existant est conservé)
-    if history_hours and k.query(f"bronze_raw | where CollectedAt > ago({history_hours}h) | count")[0]["Count"] == 0:
-        end = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-        gen = Generator(seed=7).history(end, history_hours)
-        rows = gen.rows()
+    # Il manque une source sur la période (base neuve, simulation trop ancienne, source ajoutée par une nouvelle
+    # version) : une journée complète est rejouée, l'existant est conservé
+    end = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    gen = Generator(seed=7).history(end, history_hours)
+    rows = gen.rows()
+    seen = {r["SourceType"] for r in k.query(f"bronze_raw | where CollectedAt > ago({history_hours}h) | distinct SourceType")}
+    if {r["SourceType"] for r in rows} - seen:
         k.load_threat_intel(gen.threat_intel())
         k.ingest_bronze(rows)
         print(f"historique : {len(rows)} lignes brutes ; détections rejouées : "

@@ -38,7 +38,7 @@ le notebook est idempotent (il réutilise l'Eventhouse déjà créée).
 | :56 | L'attaquant réussit sa connexion |
 | :58 | 3e passage : **R02 High** (succès après échecs), R01 n'est pas répétée |
 | 01:01:39 | **Activator se déclenche** (1 activation) pour l'alerte High |
-| 01:03 | 4e passage : aucune nouvelle alerte, donc pas de doublon. Les 4 exécutions sont « Scheduled / Completed » |
+| 01:03 | 4e passage : aucune nouvelle alerte, donc pas de doublon. Les 4 exécutions sont « Scheduled / Completed ». La planification s'arrête seule à 01:48 : 13 passages, 13 réussis |
 
 | # | Problème | Cause | Solution |
 |---|---|---|---|
@@ -62,3 +62,17 @@ le notebook est idempotent (il réutilise l'Eventhouse déjà créée).
 | 18 | `make retard` affichait 42 échecs au lieu de 40 : 2 lignes livrées en double | Dédoublonner dans la démo aussi |
 | 19 | Docker Desktop refuse de démarrer (fichier resté d'une session) | `scripts/reparer_docker.ps1` |
 | 20 | 2 secondes d'attente à chaque requête sous Windows | `127.0.0.1` au lieu de `localhost` (essai IPv6 d'abord) |
+
+## Installation de la version 2 dans Fabric (25/12/2026)
+
+Prise vidéo : `fabric_v2_pages.mp4` (3 min 52, zone du navigateur seulement).
+
+| # | Problème | Cause | Solution |
+|---|---|---|---|
+| 21 | Impossible d'importer les notebooks | Le panneau d'import attend un fichier choisi à la main | Construire la v2 **dans** le notebook présent, puis API officielle `updateDefinition` ; contrôle par empreinte SHA-256 |
+| 22 | Erreur HTTP 430 au lancement | L'essai n'a accepté qu'une session Spark à la fois | Fermer l'autre session depuis « Surveillance » |
+| 23 | L'historique de 24 h n'est pas rejoué | Le test regardait « y a-t-il des logs récents ? » : la v1 en avait | Regarder s'il manque **une source** |
+| 24 | Deux alertes R12 avec le même `AlertId` | Un compte vu depuis deux nouveaux pays dans la même fenêtre | Une alerte par compte, et un test d'unicité |
+| 25 | Le tableau de bord ne s'ouvre pas : « must be equal to one of the allowed values » | Palette « red » refusée pour une carte de chaleur | Palette « orange » ; le générateur refuse toute autre valeur |
+| 26 | Lignes noires illisibles | Fabric colore seul les lignes contenant « High » ou « Critical ». Première hypothèse fausse : le nom de la colonne | Écrire les gravités en français |
+| 27 | « Some category labels are hidden » | 21 règles dans un petit graphique | Les 10 plus lentes seulement |

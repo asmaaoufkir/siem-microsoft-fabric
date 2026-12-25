@@ -332,8 +332,8 @@
     | where EventCategory == "Authentication" and EventResult == "Success" and isnotempty(SrcCountry)
     | join kind=inner known_countries(s, e) on TargetUsername
     | where not(set_has_element(countries, SrcCountry))
-    | summarize EventCount = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), host = take_any(DvcHostname), EventIds = make_set(EventId, 100) by TargetUsername, SrcCountry
-    | project RuleId = "R12", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = host, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("new_country", SrcCountry), EventIds
+    | summarize EventCount = count_distinct(EventId), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), ip = take_any(SrcIpAddr), host = take_any(DvcHostname), NewCountries = make_set(SrcCountry), EventIds = make_set(EventId, 100) by TargetUsername
+    | project RuleId = "R12", Entity = TargetUsername, SrcIpAddr = ip, DvcHostname = host, FirstSeen, LastSeen, EventCount, Evidence = bag_pack("new_country", strcat_array(array_sort_asc(NewCountries), ", ")), EventIds
 }
 
 .create-or-alter function with (folder='detections') det_R13(s:datetime, e:datetime) {
