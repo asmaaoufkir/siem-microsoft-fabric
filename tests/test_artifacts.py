@@ -16,6 +16,7 @@ import re
 import sys
 import types
 import threading
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -27,7 +28,8 @@ sys.path[:0] = [str(ROOT / "deploy"), str(ROOT / "generator"), str(ROOT / "power
 from kql_client import Kusto          # noqa: E402
 import build_powerbi                  # noqa: E402
 import build_dashboard                # noqa: E402
-from fabric_automation import SLOT, detection_command  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from siem_gen import Generator    # noqa: E402
 from test_siem import new_database   # noqa: E402
 
 URI, DB = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089"), os.environ.get("KUSTO_DB", "soc")
@@ -121,6 +123,38 @@ def run_notebook() -> int:
     return 0 if len(items) == 5 else 1
 
 
+def evaluate(expression: str, trigger: datetime, item: dict | None = None) -> str:
+    """Évalue l'expression d'une activité comme Fabric : @concat, formatDateTime, pipeline().TriggerTime, item().Slot."""
+    out = []
+    for text, source, fmt in re.findall(r"'((?:[^']|'')*)'(?=, |\))|formatDateTime\((pipeline\(\)\.TriggerTime|item\(\)\.Slot), '([^']+)'\)",
+                                        expression[len("@concat("):]):
+        if not source:
+            out.append(text.replace("''", "'"))
+            continue
+        value = trigger if source.startswith("pipeline") else datetime.fromisoformat(item["Slot"].replace("Z", "+00:00"))
+        for token, code in (("yyyy", "%Y"), ("MM", "%m"), ("dd", "%d"), ("HH", "%H"), ("mm", "%M"), ("ss", "%S"), ("fff", f"{value.microsecond // 1000:03d}")):
+            fmt = fmt.replace(token, code)
+        out.append(value.strftime(fmt))
+    return "".join(out)
+
+
+def run_pipeline(db: Kusto, activities: list[dict], trigger: datetime) -> int:
+    """Déroule le pipeline publié, activité par activité. Renvoie le nombre de créneaux rattrapés."""
+    def run(a, item=None):
+        command = evaluate(a["typeProperties"]["command"]["value"], trigger, item)
+        if not command.startswith("."):
+            raise RuntimeError(f"{a['name']} : Fabric refuse une requête dans cette activité, il faut une commande")
+        return db.mgmt(command)
+
+    slots, replay, detect, journal = activities[:4]      # les deux dernières signalent un échec : elles n'écrivent rien
+    items = run(slots)
+    for item in items:
+        for a in replay["typeProperties"]["activities"]:
+            run(a, item)
+    run(detect), run(journal)
+    return len(items)
+
+
 def check_git_folder() -> int:
     """fabric/ : schéma Git déployable sur une base vide, références entre éléments cohérentes, commande du pipeline valide."""
     folder, errors = ROOT / "fabric", 0
@@ -134,15 +168,32 @@ def check_git_folder() -> int:
     ids = {json.loads(p.read_text(encoding="utf-8"))["config"]["logicalId"] for p in folder.rglob(".platform")}
     dash = json.loads((folder / "SOC temps reel.KQLDashboard/RealTimeDashboard.json").read_text(encoding="utf-8"))
     pipe = json.loads((folder / "pl_soc_detections.DataPipeline/pipeline-content.json").read_text(encoding="utf-8"))
-    activity = pipe["properties"]["activities"][0]
-    errors += len(ids) != 6 or dash["dataSources"][0]["database"] not in ids or activity["linkedService"]["objectId"] not in ids
-    # l'expression du pipeline, évaluée comme par Fabric, doit donner une commande KQL acceptée et idempotente
-    text = activity["typeProperties"]["command"]["value"]
-    parts = re.findall(r"'((?:[^']|'')*)'(?=, |\))", text.replace(SLOT, "\0")[len("@concat("):])
-    command = "2026-01-01T00:00:00Z".join(p.replace("''", "'") for p in parts)
-    errors += command != detection_command("2026-01-01T00:00:00Z")
-    db.mgmt(command)
-    print(f"  6 éléments, références internes et commande du pipeline : {'OK' if not errors else 'ERREUR'}")
+    activities = pipe["properties"]["activities"]
+    linked = {a["linkedService"]["objectId"] for a in (*activities, *activities[1]["typeProperties"]["activities"]) if "linkedService" in a}
+    errors += len(ids) != 6 or dash["dataSources"][0]["database"] not in ids or len(linked) != 1 or not linked <= ids
+    # une erreur contournée (« Completed ») doit garder une branche d'échec, sinon Fabric affiche le passage en vert
+    by_condition = lambda c: {d["activity"] for a in activities for d in a.get("dependsOn", []) if c in d["dependencyConditions"] and (c != "Failed" or a["type"] == "Fail")}
+    hidden = {"Creneaux", *by_condition("Completed")} - by_condition("Failed")
+    errors += bool(hidden)
+    print(f"  échecs contournés mais signalés : {'OK' if not hidden else 'ERREUR ' + str(hidden)}")
+    # le pipeline publié est déroulé sur une vraie panne : 2 h d'arrêt, une attaque pendant l'arrêt, puis un redémarrage
+    live, now = new_database("schema_git_run"), datetime.now(timezone.utc)
+    for script in sorted((ROOT / "kql").glob("*.kql")):
+        live.run_script(script.read_text(encoding="utf-8"))
+    alerts = lambda: live.query('Alerts | where RuleId == "R01" | count')[0]["Count"]
+    run_pipeline(live, activities, now - timedelta(minutes=120))
+    attack = Generator(4)
+    for i in range(30):
+        attack.ssh(now - timedelta(minutes=70, seconds=-5 * i), "45.155.205.9", "root", False, "web-prod-01")
+    live.ingest_bronze(attack.rows())
+    time.sleep(1)                      # des logs entrés à la milliseconde du démarrage seraient, par prudence, relus une fois de plus
+    restart = datetime.now(timezone.utc)
+    replayed, found = run_pipeline(live, activities, restart), alerts()
+    again = run_pipeline(live, activities, restart)                        # deuxième lancement du même créneau
+    ok = replayed >= 7 and found == alerts() == 1 and again == 0
+    errors += not ok
+    print(f"  pipeline publié, après 2 h d'arrêt : {replayed} créneaux rattrapés, {found} attaque retrouvée, relance sans doublon : {'OK' if ok else 'ERREUR'}")
+    print(f"  6 éléments, références internes : {'OK' if not errors else 'ERREUR'}")
     return errors
 
 

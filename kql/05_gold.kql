@@ -3,7 +3,7 @@
 .create ifnotexists materialized-view mv_events_hourly on table SecurityEvents { SecurityEvents | summarize Events = count() by Hour = bin(TimeGenerated, 1h), SourceType, EventCategory, EventResult, SrcCountry, TechniqueId }
 
 .create-or-alter function with (folder='gold') alerts_enriched() {
-    let triage = AlertTriage | summarize arg_max(UpdatedAt, Status, Analyst, Verdict) by AlertId;
+    let triage = triage_lines() | summarize arg_max(UpdatedAt, Status, Analyst, Verdict) by AlertId;
     Alerts
     | lookup kind=leftouter triage on AlertId
     | extend Status = iff(isempty(Status), "New", Status), DetectionDelayMin = round(datetime_diff('second', AlertTime, FirstSeen) / 60.0, 1), AlertDate = startofday(AlertTime)
@@ -63,16 +63,20 @@
 
 // Partage hors du SOC (RGPD) : comptes remplacés par une empreinte stable, dernier octet des IP effacé.
 // Le même compte garde la même empreinte : on peut compter et corréler sans savoir qui c'est.
+// Une empreinte sans secret se casse avec la liste du personnel : la clé reste dans PseudonymKey. Sans clé, aucune ligne ne sort.
+// À partager : le RÉSULTAT copié dans une base à part, pas cette fonction (qui la lance doit pouvoir lire la clé).
 .create-or-alter function with (folder='gold') events_pseudonymized() {
-    let mask = (u:string) { iff(isempty(u), "", strcat("u-", substring(hash_sha256(strcat("soc-fabric|", tolower(u))), 0, 10))) };
+    let secret = toscalar(PseudonymKey | top 1 by CreatedAt desc | project Key);
+    let mask = (u:string) { iff(isempty(u), "", strcat("u-", substring(hash_sha256(strcat(secret, "|", tolower(u), "|", secret)), 0, 16))) };
     SecurityEvents
+    | where isnotempty(secret)
     | project TimeGenerated, SourceType, EventCategory, EventType, EventResult, TechniqueId, TacticName, SrcCountry, DstCountry, DvcHostname,
         Account = mask(TargetUsername), SrcNetwork = coalesce(format_ipv4_mask(SrcIpAddr, 24), iff(SrcIpAddr has ":", "ipv6", ""))
 }
 
 // Pilotage du SOC : délais de détection, de prise en charge et de résolution, comparés aux objectifs
 .create-or-alter function with (folder='gold') soc_metrics() {
-    let steps = AlertTriage | summarize AckAt = minif(UpdatedAt, Status == "InProgress"), ClosedAt = maxif(UpdatedAt, Status == "Closed"), arg_max(UpdatedAt, Verdict) by AlertId;
+    let steps = triage_lines() | summarize AckAt = minif(UpdatedAt, Status == "InProgress"), ClosedAt = maxif(UpdatedAt, Status == "Closed"), arg_max(UpdatedAt, Verdict) by AlertId;
     Alerts
     | lookup kind=leftouter steps on AlertId
     | lookup kind=leftouter SlaTargets on Severity

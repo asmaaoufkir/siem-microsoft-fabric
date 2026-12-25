@@ -10,14 +10,16 @@ Les données sont simulées, avec une vérité terrain : la qualité des détect
 | **6 sources** | SSH, Nginx, Windows Security, PAN-OS, Entra ID, passerelle IA |
 | **21 détections** en KQL | de la force brute au phishing par code d'appareil et à l'agent IA détourné |
 | **Graphe d'attaque** | de l'adresse externe à la cible, en une requête `graph-match` |
-| **2 niveaux de tableaux de bord** | Real-Time Dashboard (6 pages, 43 tuiles) et Power BI (7 pages) |
-| **18 cas délicats testés** | logs en retard, doublons, horloge fausse, format changé, log falsifié… |
+| **2 niveaux de tableaux de bord** | Real-Time Dashboard (6 pages, 45 tuiles) et Power BI (7 pages) |
+| **18 cas délicats du SIEM** | logs en retard, doublons, horloge fausse, format changé, log falsifié… |
+| **17 pannes de Fabric provoquées** | capacité bridée, update policy muette, sécurité par ligne trop large, table supprimée, dérive avec Git… |
 | **CI / CD** | chaque push recrée une base, rejoue les attaques, exige 95 % de précision et 80 % de rappel |
 
 ## Documentation
 
 - [Documentation](docs/DOCUMENTATION.md) : architecture, règles, déploiement, limites
-- [Cas délicats](docs/CAS_DELICATS.md) : ce qui casse un SIEM, et la réponse apportée
+- [Cas délicats du SIEM](docs/CAS_DELICATS.md) : ce qui casse la détection, et la réponse apportée
+- [Cas délicats de Fabric](docs/CAS_DELICATS_FABRIC.md) : ce qui casse la plateforme, prouvé dans l'essai
 - [Playbooks](docs/PLAYBOOKS.md) : triage, objectifs de service, réponse à incident
 - [Choix et équivalents ELK](docs/FAIT_POURQUOI_ET_EQUIVALENT_ELK.md)
 - [Guide d'entretien](docs/GUIDE_ENTRETIEN.md)
@@ -27,12 +29,12 @@ Les données sont simulées, avec une vérité terrain : la qualité des détect
 
 | Dossier | Contenu |
 |---|---|
-| `kql/` | tables, références, parsers, détections, gold, chasse, santé |
+| `kql/` | tables, références, parsers, détections, gold, chasse, santé, plateforme |
 | `generator/` | simulateur : 6 sources, attaques reproductibles à l'identique |
 | `dashboard/`, `powerbi/` | tableaux de bord générés par code (JSON, TMDL, PBIR) |
 | `fabric/` | éléments au format Git de Fabric, pour fabric-cicd |
-| `deploy/`, `dist/` | déploiement, et **notebooks à importer dans Fabric** |
-| `tests/` | règles, cas délicats, livrables, sur l'émulateur Kusto |
+| `deploy/`, `dist/` | déploiement, exploitation (rattraper, réparer, restaurer), et **notebooks à importer dans Fabric** |
+| `tests/` | règles, 35 cas délicats, livrables, sur l'émulateur Kusto |
 | `apercu/`, `scripts/` | aperçu local des tableaux de bord et commandes de démo |
 
 ## Démarrage
@@ -66,4 +68,6 @@ python dashboard/build_dashboard.py; python powerbi/build_powerbi.py; python dep
 | Pipeline planifié toutes les 5 minutes, écriture idempotente | oui | oui, 25/12/2026 : 13 passages sur 13 réussis |
 | Alerte e-mail Activator | requête seulement | oui, 25/12/2026 : règle déclenchée (réception de l'e-mail à confirmer) |
 | Version 2 : 6 sources, 21 règles, 6 pages temps réel, 7 pages Power BI | oui | oui, 25/12/2026 : installée en 1 min 31 s ; relancée 2 fois, aucun doublon |
+| 17 pannes de la plateforme, provoquées puis réparées | oui | oui, 25/12/2026 : 17 sur 17, base temporaire supprimée ensuite |
+| Rattrapage après une vraie coupure de 30 minutes | oui | oui, 25/12/2026 : un défaut trouvé puis corrigé ; 12 créneaux rejoués, 6 alertes retrouvées |
 | CD avec fabric-cicd | paramètres vérifiés | pas encore : identité Entra à créer |

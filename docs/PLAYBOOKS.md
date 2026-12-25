@@ -87,4 +87,18 @@ Les objectifs sont dans la table `SlaTargets`. Le suivi est calculé par `soc_me
 
 - **Maroc** : loi 09-08 (données personnelles, CNDP) ; loi 05-20 (cybersécurité, DGSSI).
 - **Union européenne** : RGPD et NIS2, qui fixent des délais courts de notification.
-- Les journaux contiennent des données personnelles : accès limité au SOC, durées de conservation écrites, partage extérieur par `events_pseudonymized()` seulement.
+- Les journaux contiennent des données personnelles : accès limité au SOC, durées de conservation écrites, partage extérieur par `events_pseudonymized()` seulement (clé secrète dans `PseudonymKey`, jamais partagée).
+- Demande d'effacement : `personal_data_map()` pour localiser, puis `erase_person` à blanc, puis pour de vrai. Les alertes sont gardées par défaut ; leur durée est une décision du responsable de traitement.
+
+## 6. Quand c'est la plateforme qui est en panne
+
+Regarder d'abord `platform_health()` (page « Santé du SIEM ») : une ligne par contrôle, avec le conseil.
+
+| Contrôle à traiter | Geste |
+|---|---|
+| Dernier passage trop ancien | Vérifier la capacité et la planification de `pl_soc_detections`, puis relancer |
+| Créneaux à rattraper | Rien : le pipeline rejoue 12 créneaux par passage. Vérifier que le nombre baisse |
+| Passages aveugles | Une sécurité par ligne s'applique à l'identité du pipeline : la corriger, puis rejouer |
+| Lignes perdues entre bronze et silver | `make derive` pour trouver la cause, corriger, puis `python deploy/platform_ops.py reparer` |
+| Vue matérialisée en retard | `.show materialized-views`, puis `.enable materialized-view` |
+| Table supprimée | Noter **l'heure UTC de la disparition**, puis `undrop` ; sinon reconstruire depuis bronze |

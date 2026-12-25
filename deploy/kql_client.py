@@ -65,31 +65,54 @@ class Kusto:
         return len(commands)
 
     # ------------------------------------------------------------------ données
-    def ingest_bronze(self, rows: list[dict], batch: int = 1000) -> None:
-        """Ingestion « inline » : adaptée à une simulation. En production : Eventstream."""
+    def ingest_bronze(self, rows: list[dict], batch: int = 1000, creation_time: datetime | None = None) -> None:
+        """Ingestion « inline » : adaptée à une simulation. En production : Eventstream.
+        creation_time : reprise d'historique ; la rétention et le cache comptent à partir de cette date, pas d'aujourd'hui."""
+        created = f", creationTime='{creation_time:%Y-%m-%dT%H:%M:%SZ}'" if creation_time else ""
         for i in range(0, len(rows), batch):
             payload = "\n".join(json.dumps(r, separators=(",", ":")) for r in rows[i:i + batch])
-            self.mgmt(".ingest inline into table bronze_raw with (format='multijson', "
-                      "ingestionMappingReference='bronze_json') <|\n" + payload)
+            result = self.mgmt(".ingest inline into table bronze_raw with (format='multijson', "
+                      f"ingestionMappingReference='bronze_json'{created}) <|\n" + payload)
+            # Le service répond 200 même quand l'update policy a échoué : seul HasErrors le dit. Policy transactionnelle :
+            # rien n'est écrit, on peut renvoyer le lot. Sinon bronze est écrit et silver ne l'est pas : réparer, ne PAS renvoyer.
+            if any(r.get("HasErrors") for r in result):
+                raise RuntimeError(f"Ingestion en erreur, lignes {i} à {i + len(rows[i:i + batch]) - 1} : "
+                                   f".show ingestion failures (opération {result[0].get('OperationId')})")
 
     def load_threat_intel(self, rows: list[dict]) -> None:
         values = ",\n".join(f'"{r["Indicator"]}","{r["Feed"]}","{r["Confidence"]}"' for r in rows)
         self.mgmt(".set-or-replace ThreatIntel <| datatable(Indicator:string, Feed:string, Confidence:string)[\n" + values + "]")
 
-    def run_detections(self, as_of: datetime) -> None:
+    def run_detections(self, as_of: datetime, mode: str = "scheduled", journal: bool = True) -> None:
         """Idempotent : le créneau sert d'étiquette d'ingestion. Relancer le même créneau n'écrit rien,
-        même si le pipeline est réessayé ou lancé deux fois en parallèle."""
-        slot = f"{as_of:%Y-%m-%dT%H:%M:%SZ}"
-        self.mgmt(f""".set-or-append Alerts with (tags='["ingest-by:{slot}"]', ingestIfNotExists='["{slot}"]') <| new_alerts(datetime({slot}))""")
+        même si le pipeline est réessayé ou lancé deux fois en parallèle. Un rattrapage a sa propre étiquette :
+        il doit pouvoir relire un créneau déjà passé (logs arrivés après) ; new_alerts écarte les doublons."""
+        slot, started = f"{as_of:%Y-%m-%dT%H:%M:%SZ}", f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%S.%fZ}"
+        self.mgmt(detection_command(slot, slot if mode == "scheduled" else f"{slot}/{started}"))
+        if journal:
+            self.mgmt(journal_command(slot, started, mode))
 
     def replay_detections(self, start: datetime, end: datetime, step_min: int = 15) -> int:
         """Rejoue la planification des règles sur l'historique, comme le pipeline en production."""
         t, runs = start + timedelta(minutes=step_min), 0
         while t < end + timedelta(minutes=step_min):
-            self.run_detections(min(t, end).astimezone(timezone.utc))
+            self.run_detections(min(t, end).astimezone(timezone.utc), journal=False)
             t += timedelta(minutes=step_min)
             runs += 1
+        first, step = f"{start.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", f"{step_min}m"       # un seul ajout au journal
+        self.mgmt(f""".set-or-append DetectionRuns <| range i from 1 to {runs} step 1 | project Slot = min_of(datetime({first}) + i * {step}, """
+                  f"""datetime({end.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ})), RanAt = now(), Mode = "history", EventsSeen = long(null), NewAlerts = long(null)""")
         return runs
+
+
+def detection_command(slot: str, tag: str) -> str:
+    """Commande de détection d'un créneau : la même dans les tests, dans le notebook et dans le pipeline Fabric."""
+    return (f""".set-or-append Alerts with (tags='["ingest-by:{tag}"]', ingestIfNotExists='["{tag}"]') """
+            f"<| new_alerts(datetime({slot}))")
+
+
+def journal_command(slot: str, started: str, mode: str) -> str:
+    return f'.set-or-append DetectionRuns <| detection_run(datetime({slot}), datetime({started}), "{mode}")'
 
 
 def split_commands(text: str) -> list[str]:

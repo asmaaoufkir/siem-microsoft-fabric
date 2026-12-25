@@ -76,3 +76,18 @@ Prise vidéo : `fabric_v2_pages.mp4` (3 min 52, zone du navigateur seulement).
 | 25 | Le tableau de bord ne s'ouvre pas : « must be equal to one of the allowed values » | Palette « red » refusée pour une carte de chaleur | Palette « orange » ; le générateur refuse toute autre valeur |
 | 26 | Lignes noires illisibles | Fabric colore seul les lignes contenant « High » ou « Critical ». Première hypothèse fausse : le nom de la colonne | Écrire les gravités en français |
 | 27 | « Some category labels are hidden » | 21 règles dans un petit graphique | Les 10 plus lentes seulement |
+
+## Les pannes de Fabric, provoquées dans l'essai (25/12/2026)
+
+Explications : [docs/CAS_DELICATS_FABRIC.md](../docs/CAS_DELICATS_FABRIC.md).
+
+| # | Problème | Cause | Solution |
+|---|---|---|---|
+| 28 | `.undo drop table` : aucune suppression trouvée | Dans Fabric, le journal porte l'**identifiant interne** de la base, pas son nom | `database_names()` cherche les deux |
+| 29 | La table restaurée contient d'**anciennes** données, sans erreur | Le journal a 26 s de retard : la suppression visible était la précédente | Donner l'heure de la disparition, attendre le journal, refuser dans le doute |
+| 30 | Le rapport de coût est vide dans Fabric, correct en local | Même cause que la 28, dans `.show queries` | Même correction ; cas repassé en 18 s |
+| 31 | Des lignes perdues alors que le service répond 200 | L'échec est dans l'indicateur `HasErrors` de la réponse | Le client lève une erreur |
+| 32 | `.purge` et `.create database` refusés | Fonctions non ouvertes dans l'essai Fabric | Effacement logique annoncé comme tel ; base créée par l'API |
+| 33 | Mise à jour lancée trop tôt sur la vraie base | Clic sur la mauvaise cellule du notebook | Contrôle des totaux et de la dérive ; notebook et base à part pour les essais |
+| 34 | Après une coupure, aucun créneau n'est rejoué : « Admin commands must have a dot » | L'activité KQL d'un pipeline refuse les requêtes ; le test local les acceptait | Une commande suivie de « \| union (requête) » ; test aussi strict que Fabric |
+| 35 | Le pipeline est vert alors qu'une étape échoue | Les étapes suivantes contournent l'erreur, et seules les dernières comptent | Une activité `Fail` sur chaque étape contournée |

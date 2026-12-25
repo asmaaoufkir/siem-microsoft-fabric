@@ -188,6 +188,8 @@
     | join kind=leftanti (SecurityEvents | where TimeGenerated between (s - 1h .. e + 1h) | project EventId) on EventId
 }
 
-.alter table SecurityEvents policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_events()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+// PropagateIngestionProperties : la date de création (creationTime) d'une reprise d'historique suit la ligne jusqu'à silver,
+// sinon des logs de 40 jours y seraient gardés 90 jours de plus.
+.alter table SecurityEvents policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_events()", "IsTransactional": true, "PropagateIngestionProperties": true}]'
 
-.alter table parse_errors policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_failures()", "IsTransactional": true, "PropagateIngestionProperties": false}]'
+.alter table parse_errors policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "parse_failures()", "IsTransactional": true, "PropagateIngestionProperties": true}]'

@@ -1,7 +1,9 @@
 """
-Assemble deux notebooks autonomes (tout le code du projet est embarqué) :
+Assemble quatre notebooks autonomes (tout le code du projet est embarqué) :
   dist/nb_soc_deploy.ipynb   : à importer dans le workspace Fabric puis « Tout exécuter »
   dist/nb_soc_attack.ipynb   : démo d'attaque en direct
+  dist/nb_soc_automation.ipynb : détections planifiées et force brute en direct
+  dist/nb_soc_plateforme.ipynb : pannes de Fabric rejouées dans une base temporaire
 
     python deploy/build_notebooks.py
 """
@@ -17,7 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = [*ROOT.glob("kql/*.kql"), ROOT / "generator/siem_gen.py", ROOT / "deploy/kql_client.py",
-         ROOT / "deploy/fabric_deploy.py", ROOT / "deploy/fabric_automation.py", ROOT / "dashboard/RealTimeDashboard.json",
+         ROOT / "deploy/fabric_deploy.py", ROOT / "deploy/fabric_automation.py", ROOT / "deploy/platform_ops.py",
+         ROOT / "deploy/fabric_proof.py", ROOT / "deploy/schema_guard.py", ROOT / "tests/test_siem.py", ROOT / "tests/test_cas_fabric.py",
+         ROOT / "dashboard/RealTimeDashboard.json",
          *ROOT.glob("powerbi/SOC.SemanticModel/**/*"), *ROOT.glob("powerbi/SOC.Report/**/*")]
 
 
@@ -96,6 +100,21 @@ fab = Fabric(WORKSPACE_ID, fabric_token)
 item, k = deploy_pipeline(fab, kusto_token, every_min=5, hours=1)'''),
         md("## Attaque en direct (16 minutes)"),
         code("live_brute_force(fab, item, k, minutes=16)"),
+    ])
+    notebook(ROOT / "dist/nb_soc_plateforme.ipynb", [
+        md("# Pannes de Fabric, provoquées puis réparées\n\nCrée une base KQL temporaire dans l'Eventhouse, y rejoue les cas de "
+           "`docs/CAS_DELICATS_FABRIC.md` un par un, puis la supprime. La base du SOC n'est pas touchée.\n\nÀ lancer après `nb_soc_deploy`."),
+        unpack,
+        code("""from fabric_deploy import Fabric
+from fabric_proof import drop_temporary, only_in_fabric, replay_cases, temporary_database
+fab = Fabric(WORKSPACE_ID, fabric_token)
+item, k = temporary_database(fab, kusto_token)"""),
+        md("## Ce que l'émulateur ne sait pas montrer"),
+        code("only_in_fabric(k)"),
+        md("## Les cas testés dans la CI, rejoués ici"),
+        code("replay_cases(k, ROOT)"),
+        md("## Nettoyage"),
+        code("drop_temporary(fab, item)"),
     ])
     print(f"OK : dist/nb_soc_deploy.ipynb ({(ROOT / 'dist/nb_soc_deploy.ipynb').stat().st_size // 1024} Ko), dist/nb_soc_attack.ipynb")
 

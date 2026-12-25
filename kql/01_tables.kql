@@ -17,6 +17,17 @@
 // Suivi analyste en ajout seul : le dernier état de chaque alerte fait foi
 .create-merge table AlertTriage (AlertId:string, UpdatedAt:datetime, Status:string, Analyst:string, Verdict:string, Comment:string)
 
+// Journal des passages de détection : sans lui, un pipeline arrêté par la capacité ne laisse aucune trace dans la base
+.create-merge table DetectionRuns (Slot:datetime, RanAt:datetime, Mode:string, EventsSeen:long, NewAlerts:long)
+
+// Alertes déjà annoncées (modèle « outbox ») : une notification perdue pendant un arrêt repart au passage suivant
+.create-merge table AlertNotifications (AlertId:string, NotifiedAt:datetime, Channel:string)
+
+// Clé secrète des pseudonymes, tirée DANS la base : elle n'apparaît ni dans Git ni dans le journal des commandes
+.create-merge table PseudonymKey (CreatedAt:datetime, Key:string)
+
+.set-or-append PseudonymKey <| print CreatedAt = now(), Key = hash_sha256(strcat(new_guid(), new_guid(), new_guid(), new_guid())) | where toscalar(PseudonymKey | count) == 0
+
 // Rétention et cache chaud par niveau (équivalent des phases ILM)
 .alter-merge table bronze_raw policy retention softdelete = 30d
 
@@ -25,6 +36,8 @@
 .alter-merge table parse_errors policy retention softdelete = 30d
 
 .alter-merge table Alerts policy retention softdelete = 365d
+
+.alter-merge table DetectionRuns policy retention softdelete = 365d
 
 .alter table bronze_raw policy caching hot = 3d
 

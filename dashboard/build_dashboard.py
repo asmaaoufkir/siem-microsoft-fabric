@@ -127,6 +127,10 @@ TILES = [
      "| project RuleId, RuleName, PrecisionPct, RecallPct, Attacks, Detected, FalsePositives", {}),
     ("sante", "Rejeu des attaques simulées", "table", 12, 19, 12, 9,
      "attack_replay() | order by Start desc | project Start, Scenario, Stages, Verdict, DetectedAfterMin, Rules", {}),
+    ("sante", "État de la plateforme Fabric", "table", 0, 28, 14, 7,
+     "platform_health() | order by Rank asc | project ['Contrôle'] = Check, ['État'] = Status, Valeur = Value, ['Que faire'] = Advice", {}),
+    ("sante", "Passages de détection par heure (un trou = pipeline arrêté)", "stackedcolumn", 14, 28, 10, 7,
+     "DetectionRuns | where Slot between (_startTime .. _endTime) | summarize Passages = count() by bin(Slot, 1h), Mode", {}),
     # ------------------------------------------------------------------ 6. pilotage du SOC
     ("pilotage", "", "markdownCard", 0, 0, 24, 2,
      "**Prise en charge simulée.** Les statuts, analystes et délais de traitement viennent de `simulate_triage()` : ils montrent les indicateurs, "

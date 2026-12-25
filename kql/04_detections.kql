@@ -22,13 +22,24 @@
     | project SrcIpAddr = DvcIpAddr, Host = DvcHostname
 }
 
+// Un agent IA lit des journaux écrits par l'attaquant : il propose, il ne décide pas. Sa clôture d'une alerte grave attend un humain.
+.create-or-alter function with (folder='detections') triage_lines() {
+    AlertTriage
+    | lookup kind=leftouter (Alerts | summarize take_any(Severity) by AlertId) on AlertId
+    | extend ByAgent = Analyst startswith "agent-"
+    | extend Held = ByAgent and Status == "Closed" and Severity in ("High", "Critical")
+    | extend Status = iff(Held, "PendingApproval", Status), Verdict = iff(Held, "", Verdict)
+    | project AlertId, UpdatedAt, Status, Analyst, Verdict, Comment, ByAgent
+}
+
 // Pays déjà vus pour chaque compte (14 jours avant la fenêtre).
 // Référence empoisonnée : la première connexion réussie de l'attaquant ne doit pas rendre son pays « habituel ».
 // Les IP déjà en alerte sont donc exclues, sauf si l'analyste a conclu à un faux positif (vrai voyage).
 // Seulement les règles où l'IP est celle de l'ATTAQUANT : R17 (injection de prompt) porte l'adresse habituelle
 // d'un employé ; l'exclure effacerait son historique et rendrait R12 aveugle pour lui.
 .create-or-alter function with (folder='detections') known_countries(s:datetime, e:datetime) {
-    let cleared = AlertTriage | summarize arg_max(UpdatedAt, Verdict) by AlertId | where Verdict == "FalsePositive" | project AlertId;
+    // le verdict d'un agent IA ne compte pas : une injection de prompt suffirait à blanchir l'IP de l'attaquant
+    let cleared = triage_lines() | where not(ByAgent) | summarize arg_max(UpdatedAt, Verdict) by AlertId | where Verdict == "FalsePositive" | project AlertId;
     let suspicious = Alerts | where AlertTime between (e - 14d .. e) and isnotempty(SrcIpAddr) and RuleId in ("R01", "R02", "R10", "R11", "R12", "R13", "R14") | join kind=leftanti cleared on AlertId | distinct SrcIpAddr;
     SecurityEvents
     | where TimeGenerated between (e - 14d .. s) and EventResult == "Success" and isnotempty(SrcCountry) and SrcIpAddr !in (suspicious)
@@ -277,12 +288,13 @@
 
 // Alertes à créer : exceptions retirées, puis suppression des doublons par règle et entité
 .create-or-alter function with (folder='detections') new_alerts(asOf:datetime) {
-    let recent = Alerts | where AlertTime between (asOf - 2d .. asOf) | summarize Previous = max(AlertTime) by RuleId, Entity;
+    // écart avec l'alerte la plus proche, avant OU après : un créneau rattrapé ne double pas une alerte déjà créée par un passage plus récent
+    let recent = Alerts | where AlertTime between (asOf - 2d .. asOf + 2d) | summarize Gap = min(iff(AlertTime > asOf, AlertTime - asOf, asOf - AlertTime)) by RuleId, Entity;
     detect_all(asOf)
     | join kind=leftanti (Allowlist | where ExpiresAt > asOf) on RuleId, Entity
     | lookup kind=inner (DetectionRules | project-away Playbook) on RuleId
     | lookup kind=leftouter recent on RuleId, Entity
-    | where isnull(Previous) or asOf - Previous > SuppressionMinutes * 1m
+    | where isnull(Gap) or Gap > SuppressionMinutes * 1m
     | lookup kind=leftouter (MitreTechniques | project TechniqueId, TacticName) on TechniqueId
     | project AlertId = hash_sha256(strcat(RuleId, "|", Entity, "|", tostring(asOf))), AlertTime = asOf, RuleId, RuleName, Severity, RiskScore, TechniqueId, TacticName, Entity, EntityType, SrcIpAddr, DvcHostname, FirstSeen, LastSeen, EventCount, Evidence, EventIds
 }

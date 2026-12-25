@@ -1,7 +1,8 @@
 # Les 18 cas délicats d'un SIEM, et comment ils sont traités ici
 
 Une règle qui détecte une attaque dans des données propres ne prouve pas grand-chose.
-Ce document liste ce qui casse un SIEM en production. Chaque cas a un test automatique dans
+Ce document liste ce qui casse un SIEM en production. Pour ce qui casse la **plateforme** (capacité, pipeline, update policy,
+droits), voir [les 17 cas délicats de Fabric](CAS_DELICATS_FABRIC.md). Chaque cas a un test automatique dans
 [`tests/test_cas_delicats.py`](../tests/test_cas_delicats.py), rejoué dans sa propre base à chaque modification.
 
 ```powershell
@@ -52,7 +53,7 @@ make cas-delicats
 |---|---|---|
 | Une update policy ne peut pas lire une autre table si la source est en **streaming**, activé par défaut dans un Eventhouse | Streaming désactivé sur `bronze_raw`, lots de 30 s | [Update policy](https://learn.microsoft.com/kusto/management/update-policy) |
 | Une vue matérialisée n'accepte pas toutes les fonctions et se lit parfois avant d'être à jour | Agrégat simple, lecture par la vue et non par `materialized_view()` | [Limites](https://learn.microsoft.com/kusto/management/materialized-views/materialized-views-limitations) |
-| La sécurité au niveau des lignes (RLS) est incompatible avec certaines update policies et vues | Partage hors du SOC par une fonction pseudonymisée, `events_pseudonymized()` | [RLS](https://learn.microsoft.com/kusto/management/row-level-security-policy) |
+| La sécurité au niveau des lignes (RLS) est incompatible avec certaines update policies et vues | Partage hors du SOC par une fonction pseudonymisée avec une clé secrète, `events_pseudonymized()` | [RLS](https://learn.microsoft.com/kusto/management/row-level-security-policy) |
 | Le retard d'ingestion fait rater des alertes aux règles planifiées | Fenêtre calculée sur l'arrivée, comme le recommande Microsoft pour Sentinel | [Ingestion delay](https://learn.microsoft.com/azure/sentinel/ingestion-delay) |
 | L'API Fabric refuse une partie de définition vide | Base créée avec `creationPayload` | [Journal des erreurs](../videos/journal_erreurs_et_solutions.md) |
 | Limitation de débit Kusto (429) quand plusieurs bases sont créées d'un coup | Nouvel essai avec attente croissante | `deploy/kql_client.py` |

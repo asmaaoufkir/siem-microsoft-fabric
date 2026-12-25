@@ -1,7 +1,7 @@
 # SIEM sur Microsoft Fabric : commandes locales (émulateur Kusto) et démos.
 # Le déploiement dans Fabric se fait avec le notebook dist/nb_soc_deploy.ipynb.
 
-.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator apercu cas-delicats kql as-code identite agents-ia retard innocent doublons format graphe dossier pilotage
+.PHONY: help emulateur donnees tests notebooks alertes qualite chronologie incidents risque mitre sante anomalies politiques garde-fous parsing rejets cti exceptions triage delais planification activator apercu cas-delicats cas-fabric plateforme derive kql as-code identite agents-ia retard innocent doublons format graphe dossier pilotage
 
 help:
 	@echo "Commandes :"
@@ -39,6 +39,9 @@ help:
 	@echo "  make kql F=det_R14 - code KQL d'une règle, lu dans la base"
 	@echo "  make as-code   - éléments Fabric versionnés, CI et CD"
 	@echo "  make cas-delicats - 18 tests de ce qui casse un SIEM"
+	@echo "  make cas-fabric - 17 pannes de Fabric provoquées puis réparées"
+	@echo "  make plateforme - état de la plateforme, une ligne par contrôle"
+	@echo "  make derive    - écarts entre Git et la base"
 	@echo "  make apercu    - tableaux de bord dans le navigateur (local)"
 
 emulateur:
@@ -109,6 +112,15 @@ activator:
 
 cas-delicats:
 	@python3 tests/test_cas_delicats.py 2>/dev/null || python tests/test_cas_delicats.py
+
+cas-fabric:
+	@python3 tests/test_cas_fabric.py 2>/dev/null || python tests/test_cas_fabric.py
+
+plateforme:
+	@python3 deploy/platform_ops.py sante 2>/dev/null || python deploy/platform_ops.py sante
+
+derive:
+	@python3 deploy/platform_ops.py derive 2>/dev/null || python deploy/platform_ops.py derive
 
 apercu:
 	python apercu/serve.py

@@ -27,11 +27,13 @@ RULES = [f"R{i:02d}" for i in range(1, 22)]
 MIN_PRECISION, MIN_RECALL = 95, 80
 
 
-def new_database(name: str) -> Kusto:
+def new_database(name: str, persist: bool = False) -> Kusto:
+    """En mémoire par défaut. persist : sur le disque du conteneur, seul mode où l'émulateur matérialise les vues (environ 1 min)."""
     admin = Kusto(URI, "NetDefaultDB")
     if any(r["DatabaseName"] == name for r in admin.mgmt(".show databases")):
         admin.mgmt(f".drop database {name}")
-    admin.mgmt(f".create database {name} volatile")
+    folder = f"/kustodata/dbs/{name}_{int(time.time())}"
+    admin.mgmt(f".create database {name} " + (f'persist (@"{folder}/md", @"{folder}/data")' if persist else "volatile"))
     return Kusto(URI, name)
 
 

@@ -773,6 +773,40 @@
       }
     },
     {
+      "id": "4dc8b64c-8ff5-52c5-9135-ca60bfb08e6a",
+      "title": "État de la plateforme Fabric",
+      "visualType": "table",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 0,
+        "y": 28,
+        "width": 14,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "18e63369-3801-5a5d-8b51-d573ed61d0c3"
+      }
+    },
+    {
+      "id": "33bee145-6745-5355-b4ae-baff50006072",
+      "title": "Passages de détection par heure (un trou = pipeline arrêté)",
+      "visualType": "stackedcolumn",
+      "pageId": "76b9f853-4152-51ec-992f-6b59d743f7e6",
+      "layout": {
+        "x": 14,
+        "y": 28,
+        "width": 10,
+        "height": 7
+      },
+      "visualOptions": {},
+      "queryRef": {
+        "kind": "query",
+        "queryId": "bc567a98-651a-5847-a8b1-742149667100"
+      }
+    },
+    {
       "id": "239bc8b5-a5ef-5fe9-bdf0-af82b1615d0a",
       "title": "",
       "visualType": "markdownCard",
@@ -1338,6 +1372,27 @@
       },
       "text": "attack_replay() | order by Start desc | project Start, Scenario, Stages, Verdict, DetectedAfterMin, Rules",
       "usedVariables": []
+    },
+    {
+      "id": "18e63369-3801-5a5d-8b51-d573ed61d0c3",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "platform_health() | order by Rank asc | project ['Contrôle'] = Check, ['État'] = Status, Valeur = Value, ['Que faire'] = Advice",
+      "usedVariables": []
+    },
+    {
+      "id": "bc567a98-651a-5847-a8b1-742149667100",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "b19a97b4-661a-535f-b95f-c02982b85a3c"
+      },
+      "text": "DetectionRuns | where Slot between (_startTime .. _endTime) | summarize Passages = count() by bin(Slot, 1h), Mode",
+      "usedVariables": [
+        "_startTime",
+        "_endTime"
+      ]
     },
     {
       "id": "a11d0bd5-eaf4-5f71-8b9c-bfffc1d8b566",

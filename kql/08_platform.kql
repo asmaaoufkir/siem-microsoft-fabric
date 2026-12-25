@@ -1,0 +1,111 @@
+// Plateforme : ce qui casse AUTOUR du SIEM dans Fabric (capacité bridée, pipeline arrêté, update policy en échec, vue en retard).
+// Chaque fonction a un cas dans tests/test_cas_fabric.py et une explication dans docs/CAS_DELICATS_FABRIC.md.
+
+// ---------------------------------------------------------------------- journal des détections et créneaux perdus
+// Une ligne par passage. ranAt = heure de DÉBUT du passage. EventsSeen = ce que l'identité du pipeline a VRAIMENT vu :
+// 0 alors que des logs arrivent = droits perdus.
+.create-or-alter function with (folder='platform') detection_run(asOf:datetime, ranAt:datetime, mode:string) {
+    print Slot = asOf, RanAt = ranAt, Mode = mode, EventsSeen = toscalar(arrived(asOf - 16m, asOf) | count), NewAlerts = toscalar(Alerts | where AlertTime == asOf | count)
+}
+
+// La plus petite fenêtre des règles est de 16 min : un ou deux passages manqués (toutes les 5 min) sont absorbés tout seuls.
+// Au-delà de 15 min sans passage, des logs n'ont été lus par personne : un rejeu toutes les 15 min suffit à tout couvrir.
+// Un arrêt plus long que la période regardée reste visible : les passages plus anciens sont ramenés à son début.
+.create-or-alter function with (folder='platform') missing_slots(asOf:datetime, lookback:timespan) {
+    DetectionRuns
+    | where Slot <= asOf
+    | distinct Slot = max_of(Slot, asOf - lookback)
+    | order by Slot asc
+    | extend NextSlot = coalesce(next(Slot), asOf)
+    | where NextSlot - Slot > 15m
+    | mv-expand Slot = range(Slot + 15m, NextSlot - 1m, 15m) to typeof(datetime)
+    | project Slot
+}
+
+// Logs entrés dans la base APRÈS le dernier passage qui devait les lire (ingestion ralentie, réparation de silver).
+// L'heure de collecte est ancienne, donc aucune fenêtre ne les reverra : seule ingestion_time() le révèle.
+.create-or-alter function with (folder='platform') late_slots(asOf:datetime, lookback:timespan) {
+    SecurityEvents
+    | where CollectedAt between (asOf - lookback .. asOf - 16m)
+    | summarize IngestedAt = max(ingestion_time()) by Minute = bin(CollectedAt, 1m)
+    | mv-expand Slot = range(Minute + 1m, Minute + 15m, 1m) to typeof(datetime)
+    | join kind=inner (DetectionRuns | summarize RanAt = max(RanAt) by Slot) on Slot
+    | summarize LastRead = max(RanAt) by Minute, IngestedAt
+    | where LastRead < IngestedAt
+    | distinct Slot = bin(Minute, 15m) + 15m
+}
+
+.create-or-alter function with (folder='platform') slots_to_replay(asOf:datetime, lookback:timespan) {
+    union missing_slots(asOf, lookback), late_slots(asOf, lookback)
+    | distinct Slot
+    | order by Slot asc
+}
+
+// ---------------------------------------------------------------------- notifications à envoyer (outbox)
+// Une règle « nouvelles alertes des 5 dernières minutes » perd tout ce qui arrive pendant son arrêt.
+// Ici, une alerte grave reste à annoncer tant qu'elle n'est pas inscrite dans AlertNotifications.
+.create-or-alter function with (folder='platform') alerts_to_notify(asOf:datetime) {
+    Alerts
+    | where AlertTime between (asOf - 1d .. asOf) and Severity in ("High", "Critical")
+    | join kind=leftanti AlertNotifications on AlertId
+    | join kind=leftanti (triage_lines() | where Status == "Closed") on AlertId
+    | project AlertId, AlertTime, Severity, RuleId, RuleName, Entity, WaitingMin = datetime_diff('minute', asOf, AlertTime)
+    | order by AlertTime asc
+}
+
+// ---------------------------------------------------------------------- bronze = silver + rejets, par source et par heure
+.create-or-alter function with (folder='platform') reconciliation(s:datetime, e:datetime) {
+    union
+        (bronze_raw | where CollectedAt between (s .. e) | summarize N = count() by SourceType, Hour = bin(CollectedAt, 1h) | extend Layer = "bronze"),
+        (SecurityEvents | where CollectedAt between (s .. e) | summarize N = count() by SourceType, Hour = bin(CollectedAt, 1h) | extend Layer = "silver"),
+        (parse_errors | where CollectedAt between (s .. e) | summarize N = count() by SourceType, Hour = bin(CollectedAt, 1h) | extend Layer = "rejects")
+    | summarize Bronze = sumif(N, Layer == "bronze"), Silver = sumif(N, Layer == "silver"), Rejects = sumif(N, Layer == "rejects") by SourceType, Hour
+    // les rejets rejoués après correction d'un parser sont dans les deux tables : l'écart devient négatif, ce n'est pas une perte
+    | extend Missing = max_of(Bronze - Silver - Rejects, 0)
+}
+
+// Lignes présentes dans bronze et absentes de silver : à réécrire, une seule fois (EventId)
+.create-or-alter function with (folder='platform') missing_events(s:datetime, e:datetime) {
+    normalize_lines((bronze_raw | where CollectedAt between (s .. e) | project CollectedAt, SourceType, Raw, Labels), "v1")
+    | join kind=leftanti (SecurityEvents | where CollectedAt between (s .. e) | project EventId) on EventId
+}
+
+.create-or-alter function with (folder='platform') missing_rejects(s:datetime, e:datetime) {
+    parse_failures()
+    | where CollectedAt between (s .. e)
+    | join kind=leftanti (parse_errors | where CollectedAt between (s .. e) | project CollectedAt, Raw) on CollectedAt, Raw
+}
+
+// ---------------------------------------------------------------------- données personnelles : où est cette personne ?
+.create-or-alter function with (folder='platform') personal_data_map(user:string) {
+    union
+        (bronze_raw | where Raw has user | summarize Lines = count() | extend Step = 1, Place = "bronze_raw"),
+        (parse_errors | where Raw has user | summarize Lines = count() | extend Step = 2, Place = "parse_errors"),
+        (SecurityEvents | where TargetUsername has user or ActorUsername has user or CommandLine has user or tostring(AdditionalFields) has user | summarize Lines = count() | extend Step = 3, Place = "SecurityEvents"),
+        (Alerts | where Entity has user or tostring(Evidence) has user | summarize Lines = count() | extend Step = 4, Place = "Alerts")
+    | project Step, Place, Lines
+    | order by Step asc
+}
+
+// ---------------------------------------------------------------------- état de la plateforme, une ligne par contrôle
+.create-or-alter function with (folder='platform') platform_health() {
+    let lastSlot = toscalar(DetectionRuns | summarize max(Slot));
+    let silentMin = datetime_diff('minute', now(), lastSlot);
+    let holes = toscalar(slots_to_replay(now(), 1d) | count);
+    let fed = bronze_raw | where CollectedAt > ago(25h) | distinct Minute = bin(CollectedAt, 1m) | extend k = 1;
+    let blind = toscalar(DetectionRuns | where Slot > ago(1d) and EventsSeen == 0 | project Slot, k = 1 | join kind=inner fed on k | where Minute between (Slot - 15m .. Slot - 1m) | summarize dcount(Slot, 4));
+    let lost = toscalar(reconciliation(ago(1d), now()) | summarize sum(Missing));
+    let recent = bin(ago(1h), 1h);
+    let expected = toscalar(mv_events_hourly | where Hour between (ago(1d) .. recent) | summarize sum(Events));
+    let ready = toscalar(materialized_view("mv_events_hourly") | where Hour between (ago(1d) .. recent) | summarize sum(Events));
+    let silent = toscalar(source_health() | where Health == "Silent" | count);
+    union
+        (print Rank = 1, Check = "Dernier passage des détections (min)", Value = tolong(silentMin), Ok = isnotnull(lastSlot) and silentMin <= 15, Advice = "Relancer pl_soc_detections ; vérifier la capacité"),
+        (print Rank = 2, Check = "Créneaux à rattraper", Value = tolong(holes), Ok = holes == 0, Advice = "Le pipeline rattrape seul, 12 créneaux par passage"),
+        (print Rank = 3, Check = "Passages aveugles (0 log vu, alors qu'il en arrive)", Value = tolong(blind), Ok = blind == 0, Advice = "Droits du pipeline : sécurité par ligne (RLS)"),
+        (print Rank = 4, Check = "Lignes perdues entre bronze et silver", Value = tolong(coalesce(lost, 0)), Ok = coalesce(lost, 0) == 0, Advice = "missing_events() puis réécriture"),
+        (print Rank = 5, Check = "Événements absents de la vue matérialisée", Value = tolong(coalesce(expected, 0) - coalesce(ready, 0)), Ok = coalesce(ready, 0) >= 0.99 * coalesce(expected, 0), Advice = ".show materialized-views : IsEnabled, IsHealthy"),
+        (print Rank = 6, Check = "Sources muettes", Value = tolong(silent), Ok = silent == 0, Advice = "Page Santé : quelle source, depuis quand")
+    | project Rank, Check, Status = iff(Ok, "OK", "À traiter"), Value, Advice
+    | order by Rank asc
+}

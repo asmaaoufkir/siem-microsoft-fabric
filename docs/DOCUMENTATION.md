@@ -111,11 +111,12 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
 | `entity_timeline("ws-hr-03", 1d)` | chronologie d'une entité |
 | `investigation_pack("ws-hr-03", 1d)` | dossier JSON pour l'analyste ou un agent IA ; le texte venu de l'attaquant y est signalé comme donnée non fiable |
 | `auth_failure_anomalies(1d)` | pics d'échecs sans seuil fixe |
+| `platform_health()` | état de la plateforme en 6 contrôles ([cas délicats de Fabric](CAS_DELICATS_FABRIC.md)) |
 | `soc_metrics()` | MTTD, MTTA, MTTR et respect des objectifs |
 
 ## 6. Tableaux de bord
 
-**Real-Time Dashboard** (43 tuiles) : SOC temps réel · Chaîne d'attaque · Chasse · Identité et IA · Santé du SIEM · Pilotage du SOC.
+**Real-Time Dashboard** (45 tuiles) : SOC temps réel · Chaîne d'attaque · Chasse · Identité et IA · Santé du SIEM · Pilotage du SOC.
 
 **Rapport Power BI** (7 pages, 24 visuels, 16 mesures) : Posture de sécurité · Incidents et risque · Attaquants et rejeu · Identité et agents IA · MITRE ATT&CK · Pilotage du SOC · Santé du SIEM.
 
@@ -137,6 +138,18 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
    ```
    Fréquence 5 minutes, « Sur chaque événement », action **E-mail**, colonnes de contexte cochées.
 6. Démo complète : `dist/nb_soc_attack.ipynb` (12 minutes).
+7. Pannes de la plateforme : `dist/nb_soc_plateforme.ipynb` (environ 8 minutes), dans une base temporaire supprimée à la fin.
+
+**Ce que fait `pl_soc_detections` à chaque passage :**
+
+| Étape | Rôle | Si elle échoue |
+|---|---|---|
+| `Creneaux` | liste les créneaux perdus ou lus trop tôt | les détections passent, le passage finit en **échec** |
+| `Rattrapage` | rejoue ces créneaux, 12 au plus | idem |
+| `Detections` | lance les règles sur le créneau courant | pas de ligne au journal : le créneau sera rejoué |
+| `Journal` | inscrit le passage dans `DetectionRuns` | idem |
+
+> L'activité KQL d'un pipeline n'accepte que des **commandes** (elles commencent par un point). Pour lire des lignes, `Creneaux` passe donc par `.show version | … | union (…)`. Détails : [la panne réelle](CAS_DELICATS_FABRIC.md#la-panne-réelle--ce-que-17-tests-réussis-navaient-pas-vu).
 
 > **Avant de relancer `nb_soc_deploy`, désactiver la règle Activator.** Le notebook rejoue 24 h de détections : toutes les alertes High et Critical sont écrites d'un coup, donc autant d'e-mails (plafond : 30 par heure et par destinataire).
 
@@ -152,7 +165,7 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
 | `.github/workflows/ci.yml` | à chaque push : 5 contrôles, sur un émulateur Kusto neuf |
 | `.github/workflows/cd.yml` | à la demande, DEV ou PROD, approbation par l'environnement GitHub |
 
-**Contrôles de la CI** : règles sur trois tirages différents (précision ≥ 95 %, rappel ≥ 80 %, aucune ligne perdue) ; 18 cas délicats, tuiles et modèle ; fichiers générés identiques à leur source, aucun secret, `parameter.yml` valide.
+**Contrôles de la CI** : règles sur trois tirages différents (précision ≥ 95 %, rappel ≥ 80 %, aucune ligne perdue) ; 18 cas délicats du SIEM et 17 cas Fabric ; tuiles et modèle ; fichiers générés identiques à leur source ; aucune colonne renommée ou supprimée sans migration ; aucun secret, `parameter.yml` valide.
 
 **Pour activer le CD** (pas encore fait) : une identité Entra ID avec fédération OIDC, le rôle Contributeur sur l'espace, et le réglage « Service principals can use Fabric APIs ». Aucun mot de passe n'est stocké dans GitHub.
 
@@ -162,7 +175,7 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
 
 - Moindre privilège : analystes en Lecteur ; rôles KQL `viewers` et `ingestors`.
 - Aucun secret dans le code : jeton de session du notebook, OIDC pour la CI.
-- Partage hors du SOC par `events_pseudonymized()` : comptes hachés, dernier octet des adresses effacé. Un hachage sans secret reste une pseudonymisation, pas une anonymisation.
+- Partage hors du SOC par `events_pseudonymized()` : comptes hachés, dernier octet des adresses effacé. Le hachage utilise une clé secrète (`PseudonymKey`) : sans elle, la liste du personnel suffirait à retrouver chacun. Cela reste une pseudonymisation, pas une anonymisation.
 - Les textes venus de l'attaquant (nom d'utilisateur, URL, ligne de commande, prompt) sont toujours traités comme des données.
 
 ## 10. Coût et capacité
@@ -183,10 +196,13 @@ python tests/test_siem.py
 python tests/test_cas_delicats.py
 ```
 ```powershell
+python tests/test_cas_fabric.py
+```
+```powershell
 python tests/test_artifacts.py
 ```
 
-**Derniers résultats** (24 h simulées, tirage 7) : 6 657 lignes brutes = 6 512 normalisées + 145 rejetées ; 21 règles sur 21 déclenchées ; 52 alertes regroupées en 20 incidents ; 18 cas délicats sur 18. Les totaux varient un peu selon l'heure du test, car l'activité simulée suit les heures de bureau ; `tests/last_results.json` garde la dernière exécution.
+**Derniers résultats** (24 h simulées, tirage 7) : 6 652 lignes brutes = 6 379 normalisées + 273 rejetées ; 21 règles sur 21 déclenchées ; 52 alertes regroupées en 19 incidents ; 18 cas délicats du SIEM sur 18 ; 17 cas Fabric sur 17. Les totaux varient un peu selon l'heure du test, car l'activité simulée suit les heures de bureau ; `tests/last_results.json` garde la dernière exécution.
 
 **Dans l'essai Fabric** (données de la v1 conservées, plus 24 h de v2, le 25/12/2026) : 11 982 lignes brutes = 11 812 normalisées + 170 rejetées ; 94 alertes, dont 11 critiques ; 29 incidents. Première installation : 94 commandes KQL, 1 min 31 s. Deux relances ensuite : mêmes totaux, donc aucun doublon.
 Ils prouvent la **logique** des règles, pas le taux de faux positifs sur un trafic réel. Avant une mise en production : faire tourner les règles sans notification quelques jours et régler les seuils.
@@ -205,5 +221,5 @@ Ils prouvent la **logique** des règles, pas le taux de faux positifs sur un tra
 | 1 | Brancher une vraie source par Eventstream | Passer de la simulation au réel |
 | 2 | Activer le CD avec OIDC | Fermer la boucle Git → Fabric |
 | 3 | Convertir quelques règles Sigma en KQL | Profiter des règles de la communauté |
-| 4 | OneLake availability + Direct Lake pour l'historique long | Rapports sur un an sans charger l'Eventhouse |
+| 4 | OneLake availability + Direct Lake pour l'historique long, sur une table sans données personnelles | Rapports sur un an sans charger l'Eventhouse ; la copie interdit l'effacement et la sécurité par ligne |
 | 5 | Agent d'enquête branché sur `investigation_pack()`, en lecture seule | Tendance « agentic SOC », avec un humain qui décide |
