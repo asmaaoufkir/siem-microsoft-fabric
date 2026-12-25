@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import functools
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -55,8 +56,25 @@ CVE_PROBES = {
 }
 
 
+def scenario(method):
+    """Tirage propre à chaque attaque : même graine = même attaquant, mêmes volumes, quelle que soit l'heure du chargement.
+    Sans cela, le bruit de fond (qui dépend de l'heure) décale les tirages et change l'histoire à chaque rechargement."""
+    @functools.wraps(method)
+    def run(self, *args, **kwargs):
+        if self.seed is None:
+            return method(self, *args, **kwargs)
+        n = self.runs[method.__name__] = self.runs.get(method.__name__, 0) + 1
+        shared, self.r = self.r, random.Random(f"{self.seed}|{method.__name__}|{n}")
+        try:
+            return method(self, *args, **kwargs)
+        finally:
+            self.r = shared
+    return run
+
+
 class Generator:
     def __init__(self, seed: int | None = None):
+        self.seed, self.runs = seed, {}
         self.r = random.Random(seed)
         self.events: list[dict] = []
         self.attackers: dict[str, str] = {}   # ip -> scénario (alimente le flux CTI simulé)
@@ -203,6 +221,7 @@ class Generator:
                 self._emit(ts, "nginx_access", f"{self.r.choice(WEB_CLIENTS)} - - [{_iso(ts)}] \"GET /prod")
 
     # ------------------------------------------------------------------ attaques
+    @scenario
     def ssh_brute_force(self, start, success=False):
         aid, ip = self._aid("bf"), self._attacker("ssh_brute_force")
         user, host = self.r.choice(["root", "admin", "ubuntu", "oracle"]), self.r.choice(LINUX_HOSTS)
@@ -213,6 +232,7 @@ class Generator:
             self.ssh(start + timedelta(seconds=500), ip, user, True, host,
                      _label(aid, "ssh_brute_force", "04-initial-access", "T1078"))
 
+    @scenario
     def web_scan(self, start):
         aid, ip = self._aid("scan"), self._attacker("web_scan")
         for i in range(50):
@@ -224,6 +244,7 @@ class Generator:
             self.nginx(ts, ip, url, self.r.choice([403, 404, 500]), self.r.choice(SCANNER_UAS),
                        labels=_label(aid, "web_scan", "01-reconnaissance", "T1595.002"))
 
+    @scenario
     def cve_attempts(self, start):
         aid, ip = self._aid("cve"), self._attacker("cve_attempts")
         i = 0
@@ -235,6 +256,7 @@ class Generator:
                            payload if where == "ua" else None, labels=lab)
                 i += 1
 
+    @scenario
     def kill_chain(self, start: datetime, minutes: float = 40):
         """Intrusion complète sur trois sources : un attaquant, une victime."""
         aid = self._aid("apt")
@@ -280,6 +302,7 @@ class Generator:
                      labels=tag("10-exfiltration", "T1041"))
 
     # ------------------------------------------------------------------ attaques récentes : identité, IA, SIEM aveuglé
+    @scenario
     def mfa_fatigue(self, start):
         """Mot de passe déjà volé : la victime reçoit des demandes MFA jusqu'à en accepter une, puis l'attaquant s'installe."""
         aid, ip = self._aid("mfa"), self._attacker("mfa_fatigue")
@@ -291,6 +314,7 @@ class Generator:
         self.entra_consent(start + timedelta(minutes=14), user, ip, "PDF Viewer Pro", "Mail.Read Files.ReadWrite.All offline_access", False,
                            _label(aid, "mfa_fatigue", "08-persistence", "T1528"))
 
+    @scenario
     def device_code_phishing(self, start):
         """La victime saisit le code de l'attaquant : le MFA est validé pour lui. La session est ensuite rejouée ailleurs."""
         aid = self._aid("dc")
@@ -305,6 +329,7 @@ class Generator:
             self.entra_signin(start + timedelta(minutes=6 + 2 * i), user, replay, "RU", "0", "SharePoint Online", "oAuth2", session,
                               _label(aid, "device_code_phishing", "08-lateral-movement", "T1550.004"))
 
+    @scenario
     def prompt_injection(self, start):
         aid, user = self._aid("inj"), "yuki.tanaka"
         session = self._aid("ai")
@@ -313,6 +338,7 @@ class Generator:
                     guardrail=self.r.choice(["prompt_injection", "prompt_injection", "jailbreak"]), action="block", sent=0, session=session,
                     labels=_label(aid, "prompt_injection", "02-initial-access", "AML.T0051"))
 
+    @scenario
     def ai_agent_exfiltration(self, start):
         """Un agent détourné appelle ses propres outils, autorisés, mais sort cent fois plus de données que d'habitude."""
         aid, user = self._aid("agt"), "elena.kovac"
@@ -320,6 +346,7 @@ class Generator:
             self.ai(start + timedelta(seconds=i * 90), user, HOME_IP[user], "agent-achats", "tool_call", "get_invoice",
                     sent=self.r.randint(12, 30) * 1024 * 1024, labels=_label(aid, "ai_agent_exfiltration", "10-exfiltration", "AML.T0086"))
 
+    @scenario
     def defense_impairment(self, start, host="srv-file-02"):
         """L'attaquant coupe l'antivirus puis efface le journal de sécurité."""
         aid = self._aid("def")
@@ -329,6 +356,7 @@ class Generator:
         self.win(start + timedelta(minutes=2), 1102, host, {"SubjectUserName": "svc_backup"}, lab)
 
     # ------------------------------------------------------------------ cas délicats
+    @scenario
     def late_brute_force(self, start, delay_min=45):
         """Force brute sur un serveur coupé du réseau : tous les logs arrivent d'un coup, bien après l'attaque."""
         aid, ip = self._aid("late"), self._attacker("ssh_brute_force_late")
@@ -339,6 +367,7 @@ class Generator:
                      collected=flush + timedelta(seconds=i * 0.2))
         return ip
 
+    @scenario
     def log_forging(self, start, framed="8.8.8.8"):
         """L'attaquant met une fausse adresse dans le nom d'utilisateur pour faire accuser quelqu'un d'autre."""
         aid, ip = self._aid("forge"), self._attacker("log_forging")
@@ -390,6 +419,7 @@ class Generator:
         ordered = sorted(self.events, key=lambda e: e["_ts"])
         return [{k: v for k, v in e.items() if k != "_ts"} for e in ordered]
 
+    @scenario
     def threat_intel(self, coverage: float = 0.7, noise: int = 40) -> list[dict]:
         """Flux CTI simulé : connaît une partie des attaquants + des IP jamais vues."""
         out = [{"Indicator": ip, "Feed": "sim-c2-tracker" if s.endswith("c2") else "sim-abuse-ip",

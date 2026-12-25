@@ -1,6 +1,6 @@
 {
-  "bronze_rows": 6631,
-  "silver_rows": 6495,
+  "bronze_rows": 6630,
+  "silver_rows": 6494,
   "parse_error_rows": 136,
   "by_source": [
     {
@@ -9,15 +9,15 @@
     },
     {
       "SourceType": "entra_id",
-      "Events": 604
+      "Events": 603
     },
     {
       "SourceType": "linux_sshd",
-      "Events": 807
+      "Events": 806
     },
     {
       "SourceType": "nginx_access",
-      "Events": 2539
+      "Events": 2538
     },
     {
       "SourceType": "paloalto",
@@ -25,11 +25,11 @@
     },
     {
       "SourceType": "windows_security",
-      "Events": 767
+      "Events": 769
     }
   ],
   "geo_resolved_pct": 100.0,
-  "alerts": 54,
+  "alerts": 53,
   "alerts_by_rule": [
     {
       "RuleId": "R01",
@@ -77,7 +77,7 @@
     },
     {
       "RuleId": "R12",
-      "Alerts": 6
+      "Alerts": 5
     },
     {
       "RuleId": "R13",
@@ -120,8 +120,8 @@
     {
       "RuleId": "R01",
       "RuleName": "Force brute / password spray (20+ échecs)",
-      "EventsFired": 332,
-      "TruePositives": 332,
+      "EventsFired": 331,
+      "TruePositives": 331,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     },
@@ -152,10 +152,10 @@
     {
       "RuleId": "R05",
       "RuleName": "Poste sur un chemin d'attaque (3 tactiques ou plus)",
-      "EventsFired": 91,
+      "EventsFired": 87,
       "TruePositives": 87,
-      "FalsePositives": 4,
-      "PrecisionPct": 95.6
+      "FalsePositives": 0,
+      "PrecisionPct": 100.0
     },
     {
       "RuleId": "R06",
@@ -208,8 +208,8 @@
     {
       "RuleId": "R12",
       "RuleName": "Connexion depuis un pays jamais vu pour l'utilisateur",
-      "EventsFired": 10,
-      "TruePositives": 10,
+      "EventsFired": 9,
+      "TruePositives": 9,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     },
@@ -272,8 +272,8 @@
     {
       "RuleId": "R21",
       "RuleName": "Balayage web (15+ requêtes hostiles)",
-      "EventsFired": 159,
-      "TruePositives": 159,
+      "EventsFired": 158,
+      "TruePositives": 158,
       "FalsePositives": 0,
       "PrecisionPct": 100.0
     }
@@ -413,9 +413,9 @@
     },
     {
       "Stage": "03-credential-access",
-      "Events": 80,
-      "TaggedAtIngest": 80,
-      "Covered": 80,
+      "Events": 81,
+      "TaggedAtIngest": 81,
+      "Covered": 81,
       "SignalsPct": 100.0,
       "WithRulesPct": 100.0
     },
@@ -478,23 +478,23 @@
   ],
   "silent_sources": [
     {
-      "AlertTime": "2026-12-24T21:53:00Z",
+      "AlertTime": "2026-12-24T22:13:00Z",
       "Entity": "nginx_access",
       "Evidence": {
         "cause": "logs reçus mais illisibles : format changé ?",
         "silent_minutes": 10.0,
-        "expected_events": 10.7,
-        "last_event_id": "bbb7d3d72df9474cfe004f1422d7604be23db1a7be81669f8ba471a46cca8083"
+        "expected_events": 10.0,
+        "last_event_id": "0348d2b473933481a3f90667fa09e109d70993e889d395be69d6f76c7d96e737"
       }
     },
     {
-      "AlertTime": "2026-12-24T13:23:00Z",
+      "AlertTime": "2026-12-24T13:43:00Z",
       "Entity": "windows_security",
       "Evidence": {
         "cause": "plus aucun log reçu",
         "silent_minutes": 40.0,
-        "expected_events": 11.5,
-        "last_event_id": "1685513a97b31a221a6ae7d9d0bbffe541a7f14668c037b0f7c49dd5782be88d"
+        "expected_events": 10.8,
+        "last_event_id": "cf54511b4af4c1f87ffd5ac6028af6ce93a4440e798f46e6c28409468509935a"
       }
     }
   ],
@@ -512,8 +512,8 @@
       "Stages": 3,
       "Events": 14,
       "Verdict": "DÉTECTÉE",
-      "DetectedAfterMin": 9,
-      "Rules": "R02, R11, R12, R13, R16"
+      "DetectedAfterMin": 24,
+      "Rules": "R02, R12, R13, R16"
     },
     {
       "Scenario": "web_scan",
@@ -521,7 +521,7 @@
       "Events": 50,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 12,
-      "Rules": "R21"
+      "Rules": "R11, R21"
     },
     {
       "Scenario": "device_code_phishing",
@@ -545,7 +545,7 @@
       "Events": 8,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 6,
-      "Rules": "R06, R07, R08, R11"
+      "Rules": "R06, R07, R08"
     },
     {
       "Scenario": "prompt_injection",
@@ -561,7 +561,7 @@
       "Events": 60,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 12,
-      "Rules": "R01, R11"
+      "Rules": "R01"
     },
     {
       "Scenario": "ai_agent_exfiltration",
@@ -601,7 +601,7 @@
       "Events": 50,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 12,
-      "Rules": "R11, R21"
+      "Rules": "R21"
     },
     {
       "Scenario": "defense_impairment",
@@ -617,7 +617,7 @@
       "Events": 60,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 3,
-      "Rules": "R01"
+      "Rules": "R01, R11"
     },
     {
       "Scenario": "kill_chain",
@@ -625,7 +625,7 @@
       "Events": 110,
       "Verdict": "DÉTECTÉE",
       "DetectedAfterMin": 6,
-      "Rules": "R01, R02, R03, R04, R05, R09, R10, R11, R12, R21"
+      "Rules": "R01, R02, R03, R04, R05, R09, R10, R11, R21"
     },
     {
       "Scenario": "stolen_password",
@@ -636,38 +636,20 @@
       "Rules": "R12"
     }
   ],
-  "incidents": 17,
+  "incidents": 18,
   "top_risk": [
     {
-      "Entity": "ws-sales-21",
+      "Entity": "ws-dev-12",
       "RiskIndex": 688.0,
       "RiskLevel": "Critical",
       "Rules": 8,
-      "Alerts": 16,
+      "Alerts": 15,
       "Criticality": 2,
-      "AssetRole": "Poste commercial"
+      "AssetRole": "Poste développeur"
     },
     {
-      "Entity": "103.99.0.31",
-      "RiskIndex": 315.0,
-      "RiskLevel": "Critical",
-      "Rules": 5,
-      "Alerts": 5,
-      "Criticality": 1,
-      "AssetRole": ""
-    },
-    {
-      "Entity": "bastion-01",
-      "RiskIndex": 271.0,
-      "RiskLevel": "High",
-      "Rules": 3,
-      "Alerts": 4,
-      "Criticality": 4,
-      "AssetRole": "Bastion"
-    },
-    {
-      "Entity": "222.186.42.224",
-      "RiskIndex": 185.0,
+      "Entity": "80.94.95.219",
+      "RiskIndex": 265.0,
       "RiskLevel": "High",
       "Rules": 4,
       "Alerts": 4,
@@ -675,7 +657,25 @@
       "AssetRole": ""
     },
     {
-      "Entity": "2400:3200::c19",
+      "Entity": "web-prod-02",
+      "RiskIndex": 193.0,
+      "RiskLevel": "High",
+      "Rules": 2,
+      "Alerts": 3,
+      "Criticality": 4,
+      "AssetRole": "Serveur web"
+    },
+    {
+      "Entity": "194.165.16.178",
+      "RiskIndex": 175.0,
+      "RiskLevel": "High",
+      "Rules": 3,
+      "Alerts": 3,
+      "Criticality": 1,
+      "AssetRole": ""
+    },
+    {
+      "Entity": "2400:3200::fff",
       "RiskIndex": 175.0,
       "RiskLevel": "High",
       "Rules": 3,
@@ -697,21 +697,21 @@
     },
     {
       "SourceType": "entra_id",
-      "Events24h": 604,
+      "Events24h": 603,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
       "P95LagSeconds": 5.8,
-      "Duplicates24h": 9,
+      "Duplicates24h": 8,
       "SkewedEvents": 0,
       "Health": "OK"
     },
     {
       "SourceType": "linux_sshd",
-      "Events24h": 807,
+      "Events24h": 806,
       "ParseErrors24h": 24,
       "ParseErrorPct": 2.89,
-      "P95LagSeconds": 420.5,
-      "Duplicates24h": 9,
+      "P95LagSeconds": 2479.6,
+      "Duplicates24h": 8,
       "SkewedEvents": 0,
       "Health": "Parsing"
     },
@@ -721,7 +721,7 @@
       "ParseErrors24h": 112,
       "ParseErrorPct": 4.23,
       "P95LagSeconds": 5.8,
-      "Duplicates24h": 27,
+      "Duplicates24h": 26,
       "SkewedEvents": 0,
       "Health": "Parsing"
     },
@@ -737,12 +737,12 @@
     },
     {
       "SourceType": "windows_security",
-      "Events24h": 767,
+      "Events24h": 769,
       "ParseErrors24h": 0,
       "ParseErrorPct": 0.0,
       "P95LagSeconds": 5.8,
-      "Duplicates24h": 7,
-      "SkewedEvents": 8,
+      "Duplicates24h": 9,
+      "SkewedEvents": 9,
       "Health": "OK"
     }
   ],
@@ -754,11 +754,11 @@
       "Acked": 4,
       "Closed": 4,
       "FalsePositives": 0,
-      "MttdMin": 26.3,
-      "MttaMin": 12.3,
+      "MttdMin": 15.8,
+      "MttaMin": 12.5,
       "AckTargetMin": 15,
       "SlaPct": 75.0,
-      "MttrMin": 78.8
+      "MttrMin": 108.5
     },
     {
       "Priority": "P2",
@@ -768,58 +768,70 @@
       "Closed": 13,
       "FalsePositives": 0,
       "MttdMin": 16.1,
-      "MttaMin": 30.8,
+      "MttaMin": 39.4,
       "AckTargetMin": 60,
       "SlaPct": 100.0,
-      "MttrMin": 102.8
+      "MttrMin": 121.9
     },
     {
       "Priority": "P3",
       "Severity": "Medium",
-      "AlertCount": 32,
-      "Acked": 31,
-      "Closed": 31,
+      "AlertCount": 31,
+      "Acked": 30,
+      "Closed": 30,
       "FalsePositives": 0,
-      "MttdMin": 12.0,
-      "MttaMin": 189.0,
+      "MttdMin": 11.8,
+      "MttaMin": 148.6,
       "AckTargetMin": 480,
       "SlaPct": 100.0,
-      "MttrMin": 262.2
+      "MttrMin": 217.9
     }
   ],
   "attack_graph": [
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
       "Step": "canal C2",
       "TargetRole": "",
       "MinutesAfterEntry": 2
     },
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
       "Step": "canal C2",
       "TargetRole": "",
       "MinutesAfterEntry": 2
     },
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
       "Step": "identifiants administrateur",
       "TargetRole": "Contrôleur de domaine",
       "MinutesAfterEntry": 7
     },
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
+      "Step": "identifiants administrateur",
+      "TargetRole": "Contrôleur de domaine",
+      "MinutesAfterEntry": 7
+    },
+    {
+      "Host": "ws-dev-12",
       "Step": "compte créé",
       "TargetRole": "",
       "MinutesAfterEntry": 9
     },
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
+      "Step": "compte créé",
+      "TargetRole": "",
+      "MinutesAfterEntry": 9
+    },
+    {
+      "Host": "ws-dev-12",
       "Step": "exfiltration",
       "TargetRole": "",
       "MinutesAfterEntry": 18
     },
     {
-      "Host": "ws-sales-21",
+      "Host": "ws-dev-12",
       "Step": "exfiltration",
       "TargetRole": "",
       "MinutesAfterEntry": 18
@@ -827,21 +839,21 @@
   ],
   "attack_paths": [
     {
-      "DvcHostname": "ws-sales-21",
+      "DvcHostname": "ws-dev-12",
       "Tactics": 6,
       "SpanMin": 19,
       "Path": "+0 min Credential Access > +10 min Initial Access > +11 min Execution > +13 min Discovery > +17 min Privilege Escalation > +19 min Persistence"
     },
     {
-      "DvcHostname": "ws-sales-21",
+      "DvcHostname": "ws-dev-12",
       "Tactics": 6,
-      "SpanMin": 27,
-      "Path": "+0 min Credential Access > +18 min Initial Access > +19 min Execution > +21 min Discovery > +25 min Privilege Escalation > +27 min Persistence"
+      "SpanMin": 19,
+      "Path": "+0 min Credential Access > +10 min Initial Access > +11 min Execution > +13 min Discovery > +17 min Privilege Escalation > +19 min Persistence"
     }
   ],
   "auth_pivot_benign": 0,
   "attackers_benign": 0,
-  "materialized_view_events": 6495,
+  "materialized_view_events": 6494,
   "anomaly_series": 3,
   "checks": {
     "aucune ligne perdue (silver + rejets = bronze)": true,
@@ -853,6 +865,6 @@
     "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": true,
     "chaque attaque injectée est détectée": true
   },
-  "run_at_utc": "2026-12-25T00:08:00+00:00",
-  "duration_s": 61
+  "run_at_utc": "2026-12-25T00:28:00+00:00",
+  "duration_s": 60
 }

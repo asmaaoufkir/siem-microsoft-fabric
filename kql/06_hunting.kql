@@ -93,7 +93,9 @@
         (ev | where EventType == "4720" | project Src = DvcHostname, Dst = strcat("compte ", TargetUsername), Link = "compte créé", At = TimeGenerated),
         (Alerts | where FirstSeen between (s .. e) and RuleId == "R04" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.c2), Link = "canal C2", At = FirstSeen),
         (Alerts | where FirstSeen between (s .. e) and RuleId == "R09" and isnotempty(DvcHostname) | project Src = DvcHostname, Dst = tostring(Evidence.destination), Link = "exfiltration", At = FirstSeen)
-    | summarize At = min(At) by Src, Dst, Link
+    // un lien par vague : regrouper sur toute la période effacerait une deuxième intrusion sur le même poste
+    | order by Src asc, Dst asc, Link asc, At asc
+    | where Src != prev(Src) or Dst != prev(Dst) or Link != prev(Link) or At - prev(At) > 1h
 }
 
 .create-or-alter function with (folder='hunting') attack_graph(s:datetime, e:datetime) {
@@ -103,7 +105,10 @@
     | make-graph Src --> Dst with nodes on Id
     | graph-match (attacker)-[entry]->(host)-[next]->(target)
         where entry.Link == "accès distant" and next.At >= entry.At and next.At <= entry.At + 4h
-        project Attacker = attacker.Id, Host = host.Id, HostRole = host.AssetRole, Step = next.Link, Target = target.Id, TargetRole = target.AssetRole, MinutesAfterEntry = datetime_diff('minute', next.At, entry.At)
+        project Attacker = attacker.Id, Host = host.Id, HostRole = host.AssetRole, Step = next.Link, Target = target.Id, TargetRole = target.AssetRole, EntryAt = entry.At, StepAt = next.At
+    // chaque étape est rattachée à la dernière entrée qui la précède
+    | summarize arg_max(EntryAt, Attacker) by Host, HostRole, Step, Target, TargetRole, StepAt
+    | project Attacker, Host, HostRole, Step, Target, TargetRole, MinutesAfterEntry = datetime_diff('minute', StepAt, EntryAt), EntryAt
 }
 
 // Anomalies de volume sans seuil fixe (ML intégré à KQL)

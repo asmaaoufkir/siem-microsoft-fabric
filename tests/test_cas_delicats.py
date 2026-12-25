@@ -6,8 +6,10 @@ Cas délicats : ce qui casse un SIEM en production. Chaque cas a sa propre base 
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
+import textwrap
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -226,6 +228,19 @@ def exception_expiree(k):
         assert rules(k).count("R01") == expected, (expected, rules(k))
 
 
+@case("Même poste attaqué deux fois : chaque intrusion garde toutes ses étapes")
+def deux_intrusions(k):
+    g = Generator(15)
+    for hours, ip in ((12, "91.240.118.77"), (2, "45.155.205.9")):
+        t = NOW - hours * HOUR
+        g.win(t, 4624, "ws-hr-03", {"TargetUserName": "sophie.martin", "LogonType": "10", "IpAddress": ip})
+        g.win(t + 7 * MIN, 4648, "ws-hr-03", {"SubjectUserName": "sophie.martin", "TargetUserName": "Administrator", "TargetServerName": "srv-ad-01"})
+        g.win(t + 9 * MIN, 4720, "ws-hr-03", {"SubjectUserName": "Administrator", "TargetUserName": "svc_updater"})
+    k.ingest_bronze(g.rows())
+    steps = [(r["Attacker"], r["MinutesAfterEntry"]) for r in k.query("attack_graph(ago(1d), now()) | order by EntryAt asc, MinutesAfterEntry asc")]
+    assert steps == [("91.240.118.77", 7), ("91.240.118.77", 9), ("45.155.205.9", 7), ("45.155.205.9", 9)], steps
+
+
 @case("Mise à jour v1 vers v2 sur une base remplie : aucune donnée perdue")
 def mise_a_jour_v1_v2(k):
     db = new_database("cas_mise_a_jour")
@@ -256,9 +271,12 @@ def run(name):
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(CASES)
+    width, results = max(60, shutil.get_terminal_size((160, 40)).columns - 1), []
     with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(run, names))
-    for ok, label, detail in results:
-        print(f"  {'OK    ' if ok else 'ÉCHEC '} {label}{chr(10) + '         ' + detail if detail else ''}")
+        for ok, label, detail in pool.map(run, names):       # affiché au fur et à mesure
+            results.append((ok, label, detail))
+            print(textwrap.fill(f"{'OK   ' if ok else 'ÉCHEC'} {label}", width, initial_indent="  ", subsequent_indent="        "), flush=True)
+            if detail:
+                print("        " + detail, flush=True)
     print(f"RÉSULTAT : {sum(r[0] for r in results)}/{len(results)} cas délicats")
     raise SystemExit(0 if all(r[0] for r in results) else 1)

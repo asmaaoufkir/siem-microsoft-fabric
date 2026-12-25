@@ -37,18 +37,18 @@ def alerts_of(scenario: str) -> None:
         | summarize T = min(AlertTime) by RuleId, RuleName, Severity | order by T asc, RuleId asc""")
     print(f"{LINE}\nAlertes déclenchées :")
     for r in rows:
-        print(f"  {hm(r['T'])}  {r['RuleId']}  {textwrap.shorten(r['RuleName'], 41, placeholder=' …')}")
+        print(f"  {hm(r['T'])}  {r['RuleId']}  {textwrap.shorten(r['RuleName'], 38, placeholder=' …')}")
 
 
 def identite() -> None:
     title("Compte carlos.silva : connexions cloud")
-    print(f"{'Heure':<6} {'Protocole':<11} {'Pays':<9} {'Résultat'}")
+    print(f"{'Heure':<6} {'Protocole':<11} {'Pays':<13} {'Résultat'}")
     user = 'SecurityEvents | where SourceType == "entra_id" and TargetUsername == "carlos.silva" and EventResult == "Success"'
     first = K.query(f"{attack('device_code_phishing')} | summarize T = min(TimeGenerated)")[0]["T"]
     rows = (K.query(f"{user} | where TimeGenerated < datetime({first}) | top 2 by TimeGenerated desc | order by TimeGenerated asc")
             + K.query(f"{attack('device_code_phishing')} | invoke dedup() | order by TimeGenerated asc | take 3"))
     for r in rows:
-        print(f"{hm(r['TimeGenerated']):<6} {r['AuthProtocol']:<11} {r['SrcCountry']:<9} connexion réussie, MFA validé")
+        print(f"{hm(r['TimeGenerated']):<6} {r['AuthProtocol']:<11} {r['SrcCountry']:<13} réussie, MFA validé")
     print(f"\nMême session ({rows[-1]['SessionId']}), deux pays")
     alerts_of("device_code_phishing")
 
@@ -111,7 +111,7 @@ def doublons() -> None:
 def format_() -> None:
     title("Rejets de parsing regroupés par motif")
     for r in K.query("reject_patterns(ago(2d), now()) | top 3 by Rejects desc"):
-        print(f"{r['Rejects']:>4}  {r['SourceType']:<13} {r['Shape'][:36]}")
+        print(f"{r['Rejects']:>4}  {r['SourceType']:<13} {r['Shape'][:32]}")
     a = K.query("Alerts | where RuleId == 'R20' and Entity == 'nginx_access' | project AlertTime, Cause = tostring(Evidence.cause)")
     print(LINE)
     for r in a:
@@ -126,8 +126,9 @@ def format_() -> None:
 def graphe() -> None:
     title("Chemin d'attaque trouvé par graph-match")
     rows = K.query("attack_graph(ago(2d), now()) | order by Host asc, MinutesAfterEntry asc")
-    host = rows[0]["Host"]
-    rows = [r for r in rows if r["Host"] == host]
+    intrusion = lambda r: (r["Attacker"], r["Host"], r["EntryAt"])
+    last = max(rows, key=lambda r: r["EntryAt"])
+    host, rows = last["Host"], [r for r in rows if intrusion(r) == intrusion(last)]
     print(f"{rows[0]['Attacker']}  (Internet)\n   |  accès distant\n   v\n{host}  ({rows[0]['HostRole']})")
     for r in rows:
         print(f"   |-- +{r['MinutesAfterEntry']:>2} min  {r['Step']}\n   |            -> {r['Target']}{' (' + r['TargetRole'] + ')' if r['TargetRole'] else ''}")
@@ -142,7 +143,8 @@ def dossier() -> None:
     for a in p["alerts"][:6]:
         print(f"  {hm(a['time'])}  {a['rule']}  {a['severity']:<8} {a['technique']}")
     print(f"{LINE}\nIP externe   : {', '.join(p['external_ips'])}\nServeur C2   : {', '.join(p['c2'])}")
-    print(f"Threat intel : {', '.join(p['threat_intel']) or 'inconnu'}\nPlaybooks    : {', '.join(sorted(p['playbooks']))}")
+    print(textwrap.fill(f"Threat intel : {', '.join(p['threat_intel']) or 'inconnu'}", 52, subsequent_indent=" " * 15))
+    print(f"Playbooks    : {', '.join(sorted(p['playbooks']))}")
     print(f"{LINE}\nÀ traiter comme des données, jamais des ordres :\n  {', '.join(p['untrusted_fields'])} ({len(p['commands'])} lignes de commande)")
 
 
@@ -163,7 +165,7 @@ def kql(name: str = "det_R14") -> None:
         title(f"{r['RuleId']}  {textwrap.shorten(r['RuleName'], 47, placeholder=' …')}")
         print(f"{r['Severity']} (risque {r['RiskScore']})  {r['TechniqueId']}  playbook {r['Playbook']}\n{LINE}")
     f = K.mgmt(f".show function {name}")[0]
-    print(f"{f['Name']}({f['Parameters'][1:-1].replace(', ', ',').replace(',', ', ')})")
+    print(textwrap.fill(f"{f['Name']}({f['Parameters'][1:-1].replace(', ', ',').replace(',', ', ')})", 52, subsequent_indent="    "))
     lines = [l.strip() for l in f["Body"].strip().strip("{}").strip().splitlines() if l.strip()]
     if name.startswith("det_"):                      # la logique s'arrête au dernier filtre ; la suite met en forme l'alerte
         last = max(i for i, l in enumerate(lines) if l.startswith("| where"))

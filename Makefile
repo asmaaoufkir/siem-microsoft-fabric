@@ -38,7 +38,7 @@ help:
 	@echo "  make pilotage - délais du SOC comparés aux objectifs"
 	@echo "  make kql F=det_R14 - code KQL d'une règle, lu dans la base"
 	@echo "  make as-code   - éléments Fabric versionnés, CI et CD"
-	@echo "  make cas-delicats - 17 tests de ce qui casse un SIEM"
+	@echo "  make cas-delicats - 18 tests de ce qui casse un SIEM"
 	@echo "  make apercu    - tableaux de bord dans le navigateur (local)"
 
 emulateur:
