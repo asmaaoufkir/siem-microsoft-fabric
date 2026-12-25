@@ -27,7 +27,6 @@ from siem_gen import Generator     # noqa: E402
 URI = os.environ.get("KUSTO_URL", "http://127.0.0.1:8089")
 DB = "soc_planification"
 STEP = 5          # minutes, comme le pipeline Fabric
-ACTIVATOR = 'Alerts | where AlertTime > ago(5m) and Severity in ("High", "Critical")'
 
 
 def setup() -> tuple[Kusto, Kusto, datetime]:
@@ -76,7 +75,7 @@ def main(mode: str) -> int:
             total = sum(len(new) for _, new in results)
             print("Règle Activator : nouvelle alerte High ou Critical")
             print("-" * 48)
-            print("Alerts | where AlertTime > ago(5m)")
+            print("Alerts | where ingestion_time() > ago(5m)")
             print('  and Severity in ("High", "Critical")')
             print("-" * 48)
             for _, new in results:
@@ -84,7 +83,7 @@ def main(mode: str) -> int:
                     sent = "e-mail" if a["Severity"] in ("High", "Critical") else "tableau de bord"
                     print(f"{a['RuleId']}  {a['Severity']:<8}  {a['Entity']:<16} -> {sent}")
             print("-" * 48)
-            print(f"{total} alertes, {len(notify)} e-mail(s) envoyé(s)")
+            print(f"{total} alertes, {len(notify)} e-mail à envoyer")
         print("Base temporaire supprimée")
     finally:
         admin.mgmt(f".drop database {DB}")

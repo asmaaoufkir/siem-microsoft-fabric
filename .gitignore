@@ -7,3 +7,5 @@ videos/*.mp4
 .venv/
 # clips filmés par apercu/filmer.py : regénérables
 apercu/clips/
+# captures brutes : non recadrées
+videos/preuves_*/

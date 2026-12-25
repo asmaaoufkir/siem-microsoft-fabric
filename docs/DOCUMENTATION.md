@@ -1,177 +1,175 @@
-# SOC sur Microsoft Fabric — Documentation
+# SOC sur Microsoft Fabric — Documentation (v2)
 
-SIEM construit avec Real-Time Intelligence (Eventhouse, KQL), Activator, Data Factory et Power BI.
+SIEM construit avec Real-Time Intelligence (Eventhouse, KQL), Data Factory, Activator et Power BI, versionné dans Git.
 Les données sont **simulées**, avec une vérité terrain qui permet de mesurer les détections.
+
+Autres documents : [cas délicats](CAS_DELICATS.md) · [playbooks](PLAYBOOKS.md) · [choix et équivalents ELK](FAIT_POURQUOI_ET_EQUIVALENT_ELK.md) · [guide d'entretien](GUIDE_ENTRETIEN.md) · [rapport du 25/12/2026](RAPPORT_2026-12-25.md)
 
 ## 1. Objectifs
 
 | Question du SOC | Réponse du projet |
 |---|---|
-| Que se passe-t-il maintenant ? | Real-Time Dashboard, rafraîchi toutes les 30 s |
-| Sommes-nous attaqués, et où ? | 12 détections, incidents corrélés, score de risque par entité |
-| Quelle est notre posture ? | Rapport Power BI (4 pages) |
-| Peut-on faire confiance à ce que montre le SIEM ? | Santé des sources, rejets de parsing, précision et couverture mesurées |
+| Que se passe-t-il maintenant ? | Real-Time Dashboard, 6 pages, 43 tuiles |
+| Sommes-nous attaqués, et par où ? | 21 détections, incidents corrélés, graphe d'attaque en KQL |
+| Nos comptes cloud et nos agents IA sont-ils visés ? | Règles R13 à R18, page « Identité et IA » |
+| L'équipe tient-elle ses objectifs ? | Délais de détection, de prise en charge et de résolution par priorité |
+| Peut-on faire confiance au SIEM ? | Précision et rappel mesurés, sources muettes et rejets surveillés |
 
 ## 2. Architecture
 
 ```mermaid
 flowchart LR
   subgraph Sources
-    A[SSH] & B[Nginx] & C[Windows Security] & D[PAN-OS]
+    A[SSH] & B[Nginx] & C[Windows Security] & D[PAN-OS] & E[Entra ID] & F[Passerelle IA]
   end
   Sources -->|logs bruts| BR[(bronze_raw)]
   BR -->|update policy : parse_events| SE[(SecurityEvents - silver)]
   BR -->|update policy : parse_failures| PE[(parse_errors)]
+  PE -->|parser corrigé : reparse_rejects| SE
   REF[(Actifs, CTI, MITRE, exceptions)] --> SE
   SE --> MV[(mv_events_hourly - gold)]
-  SE -->|pipeline planifié : new_alerts| AL[(Alerts)]
-  AL --> INC[incidents / entity_risk]
-  AL --> ACT[Activator : Teams, e-mail]
+  SE -->|pipeline toutes les 5 min : new_alerts| AL[(Alerts)]
+  AL --> INC[incidents · graphe · risque]
+  AL --> ACT[Activator : e-mail ou Teams]
   SE & AL --> RTD[Real-Time Dashboard]
   MV & INC --> SM[Modèle sémantique DirectQuery] --> PBI[Rapport Power BI]
+  GIT[Git + CI] -->|fabric-cicd ou notebook| BR
 ```
-
-### Choix d'architecture
 
 | Choix | Pourquoi | Alternative écartée |
 |---|---|---|
-| Eventhouse | Moteur conçu pour les logs : KQL, indexation du texte, rétention et cache réglables | Lakehouse + Spark : latence et coût de session trop élevés pour la détection |
-| Médaillon bronze / silver / gold dans l'Eventhouse | Le brut reste rejouable ; un parser corrigé peut être réappliqué | Parser avant stockage : la donnée d'origine est perdue |
-| Update policy transactionnelle | Aucune ligne ne disparaît : silver + rejets = bronze | Transformation dans le collecteur : non versionnée avec la base |
-| Noms de champs ASIM + `class_uid` OCSF | ASIM est le modèle de Microsoft Sentinel ; OCSF est le standard inter-éditeurs | Schéma propre à chaque source : une règle par source |
-| Détections en fonctions KQL | Versionnées, testables, rejouables sur l'historique | Règles saisies à la main dans une interface |
-| DirectQuery pour Power BI | Les alertes sont visibles sans actualisation planifiée | Import : données périmées. Direct Lake : possible avec OneLake availability (voir §11) |
+| Eventhouse | Conçu pour les logs : KQL, indexation du texte, rétention et cache réglables | Lakehouse + Spark : latence et coût de session trop élevés pour détecter |
+| Médaillon dans l'Eventhouse | Le brut reste rejouable après correction d'un parser | Parser avant stockage : l'original est perdu |
+| Update policy transactionnelle | Aucune ligne ne disparaît : silver + rejets = bronze | Transformation dans le collecteur, non versionnée avec la base |
+| Règles lues par **heure d'arrivée** | Un log en retard est quand même examiné | Heure de l'événement : attaque invisible si le serveur était coupé |
+| Champs ASIM + `class_uid` OCSF | ASIM vient de Microsoft Sentinel, OCSF est le standard entre éditeurs | Un schéma par source, donc une règle par source |
+| Détections en fonctions KQL | Versionnées, testables, rejouables sur l'historique | Règles saisies à la main dans un portail |
+| DirectQuery pour Power BI | Alertes visibles sans actualisation planifiée | Import : données périmées |
 
 L'alignement ASIM / OCSF porte sur les **noms et les classes** ; le schéma n'est pas certifié conforme.
 
-## 3. Modèle de données
+## 3. Données
 
 | Table | Niveau | Contenu | Rétention / cache chaud |
 |---|---|---|---|
-| `bronze_raw` | bronze | ligne d'origine, source, heure de collecte | 30 j / 3 j |
+| `bronze_raw` | bronze | ligne d'origine, source, heure d'arrivée | 30 j / 3 j |
 | `SecurityEvents` | silver | événement normalisé, GeoIP, technique ATT&CK | 90 j / 30 j |
-| `parse_errors` | rejets | lignes non reconnues | défaut de la base |
-| `mv_events_hourly` | gold | volumes par heure, source, résultat, pays | hérite |
-| `Alerts` | gold | une ligne par alerte, avec les `EventIds` en preuve | 365 j |
-| `AlertTriage` | gold | suivi analyste en ajout seul | défaut |
-| `Assets`, `ThreatIntel`, `MitreTechniques`, `DetectionRules`, `Allowlist` | référence | contexte et configuration | défaut |
+| `parse_errors` | rejets | lignes illisibles, gardées pour rejeu | 30 j |
+| `mv_events_hourly` | gold | volumes par heure | hérite |
+| `Alerts` | gold | une ligne par alerte, avec ses preuves (`EventIds`) | 365 j |
+| `AlertTriage` | gold | décisions des analystes, en ajout seul | défaut |
+| `Assets`, `ThreatIntel`, `MitreTechniques`, `DetectionRules`, `SlaTargets`, `Allowlist`, `SimTargets` | référence | contexte et configuration | défaut |
 
-La colonne `Labels` porte la vérité terrain des données simulées. **Aucune règle ne la lit** ; elle ne sert qu'à `detection_quality()` et `kill_chain_coverage()`.
+La colonne `Labels` porte la vérité terrain simulée. **Aucune règle ne la lit** : elle ne sert qu'à mesurer la qualité.
 
-## 4. Ingestion
-
-**Dans ce projet** : le notebook envoie les lignes brutes par ingestion « inline ». C'est adapté à une simulation, pas à la production.
-
-**En production** :
+**Ingestion** : ici, un notebook envoie les lignes brutes, ce qui suffit pour une simulation. En production :
 
 | Source | Chemin recommandé |
 |---|---|
-| Syslog (Linux, pare-feu) | agent ou collecteur → Eventstream (point de terminaison compatible Event Hubs) → `bronze_raw` |
+| Syslog (Linux, pare-feu) | collecteur → Eventstream → `bronze_raw` |
 | Windows Security | Azure Monitor Agent ou Winlogbeat → Event Hubs → Eventstream |
-| Logs Azure / Microsoft 365 | paramètres de diagnostic → Event Hubs → Eventstream |
-| Fichiers en lot | pipeline Data Factory, ou événements OneLake → Eventhouse |
+| Entra ID, Azure, Microsoft 365 | paramètres de diagnostic → Event Hubs → Eventstream |
+| Passerelle IA | journal de la passerelle (appels d'outils, filtres) → Event Hubs → Eventstream |
 
-## 5. Parsing et enrichissement (`kql/03_parsers.kql`)
+**Ajouter une source** : écrire `parse_<source>()`, l'ajouter à `normalize_lines()`, ajouter des lignes au générateur, lancer les tests.
 
-- Un parser par source, réunis par `parse_events()`, exécuté à chaque ingestion.
-- GeoIP avec `geo_info_from_ip_address()`, intégré à KQL.
-- Étiquetage ATT&CK à l'ingestion (un événement à la fois) : c'est un **signal**, pas une alerte.
-- `EventId` = empreinte SHA-256 de l'événement, pour relier chaque alerte à ses preuves.
-- Lignes non reconnues : table `parse_errors`.
+## 4. Les 21 détections
 
-Ajouter une source : écrire `parse_<source>()`, l'ajouter à l'union de `parse_events()` et au `case` de `parse_failures()`, puis ajouter des lignes d'exemple au générateur.
+| Règle | Détecte | Gravité | Fenêtre | ATT&CK / ATLAS | Playbook |
+|---|---|---|---|---|---|
+| R01 | 20 échecs ou plus depuis une adresse | Medium | 16 min | T1110 | PB-01 |
+| R02 | Succès après une série d'échecs | High | 61 min | T1078 | PB-01 |
+| R03 | Identifiants explicites puis privilèges administrateur | High | 31 min | T1078 | PB-02 |
+| R04 | Sessions régulières vers Internet (C2) | High | 61 min | T1071.001 | PB-04 |
+| R05 | Poste cumulant 3 tactiques ou plus | Critical | 2 h | plusieurs | PB-02 |
+| R06–R08 | Log4Shell, Spring4Shell, Shellshock, même camouflés | Medium | 16 min | T1190 | PB-03 |
+| R09 | Plus de 50 Mo envoyés vers Internet | High | 31 min | T1041 | PB-04 |
+| R10 | Compte créé après un accès distant externe | Critical | 2 h | T1136.001 | PB-02 |
+| R11 | Échange avec un indicateur de menace connu | Medium | 16 min | T1071.001 | PB-04 |
+| R12 | Pays jamais vu pour ce compte (référence 14 j) | Medium | 61 min | T1133 | PB-05 |
+| **R13** | Bombardement MFA puis connexion acceptée | High | 61 min | T1621 | PB-05 |
+| **R14** | Phishing par code d'appareil | High | 31 min | T1528 | PB-05 |
+| **R15** | Même session vue depuis deux pays (jeton volé) | High | 2 h | T1550.004 | PB-05 |
+| **R16** | Consentement OAuth à une application à risque | High | 31 min | T1528 | PB-05 |
+| **R17** | Injections de prompt répétées contre un agent IA | Medium | 31 min | AML.T0051 | PB-06 |
+| **R18** | Agent IA qui sort un volume anormal pour lui | High | 31 min | AML.T0086 | PB-06 |
+| **R19** | Journal effacé ou protection désactivée | Critical | 31 min | T1685.005 | PB-07 |
+| **R20** | Source de logs muette ou illisible | High | 31 min | T1685 | PB-07 |
+| **R21** | Balayage web | Medium | 16 min | T1595.002 | PB-03 |
 
-## 6. Détections (`kql/04_detections.kql`)
+En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
 
-| Règle | Détecte | Fenêtre | ATT&CK |
-|---|---|---|---|
-| R01 | 20 échecs d'authentification ou plus depuis une IP | 16 min | T1110 |
-| R02 | Succès après 10 échecs ou plus | 61 min | T1078 |
-| R03 | Identifiants explicites puis privilèges pour le même compte | 31 min | T1078 |
-| R04 | Beaconing C2 (8 sessions ou plus, régulières) | 61 min | T1071.001 |
-| R05 | Poste cumulant 3 tactiques ou plus | 2 h | multi |
-| R06–R08 | Log4Shell, Spring4Shell, Shellshock, y compris camouflés | 16 min | T1190 |
-| R09 | Envoi de plus de 50 Mo vers Internet | 31 min | T1041 |
-| R10 | Compte créé après un accès distant externe | 2 h | T1136.001 |
-| R11 | Trafic avec un indicateur de menace connu | 16 min | T1071.001 |
-| R12 | Connexion depuis un pays jamais vu pour l'utilisateur | 61 min (référence 14 j) | T1133 |
+**Cycle d'une règle** : écrire `det_Rxx(s, e)` → l'ajouter à `detect_all` et à `DetectionRules` → ajouter l'attaque au générateur → tests → pull request → déploiement.
 
-**Cycle d'une règle** : écrire `det_Rxx(s, e)` avec les colonnes communes → l'ajouter à `detect_all` et à `DetectionRules` → ajouter l'attaque au générateur → `python tests/test_siem.py` → revue Git → déploiement.
+## 5. De l'alerte à l'enquête
 
-**Faux positifs** : ajouter une exception datée et justifiée.
+| Fonction | Rôle |
+|---|---|
+| `incidents()` | regroupe les alertes d'une même victime |
+| `entity_risk(1d)` | additionne les scores, pondérés par l'importance de l'actif |
+| `attack_graph(s, e)` | relie l'adresse externe, le poste d'entrée et chaque cible (`make-graph`, `graph-match`) |
+| `entity_timeline("ws-hr-03", 1d)` | chronologie d'une entité |
+| `investigation_pack("ws-hr-03", 1d)` | dossier JSON pour l'analyste ou un agent IA ; le texte venu de l'attaquant y est signalé comme donnée non fiable |
+| `auth_failure_anomalies(1d)` | pics d'échecs sans seuil fixe |
+| `soc_metrics()` | MTTD, MTTA, MTTR et respect des objectifs |
 
-```kusto
-.set-or-append Allowlist <| print RuleId="R01", Entity="203.0.113.10", Reason="Scanner interne autorisé", ExpiresAt=datetime(2027-03-31)
-```
+## 6. Tableaux de bord
 
-## 7. Incidents et risque (`kql/05_gold.kql`)
+**Real-Time Dashboard** (43 tuiles) : SOC temps réel · Chaîne d'attaque · Chasse · Identité et IA · Santé du SIEM · Pilotage du SOC.
 
-- `incidents()` regroupe les alertes par poste victime (sinon par IP) et par jour.
-- `entity_risk()` additionne le score de chaque règle déclenchée, multiplié par la criticité de l'actif.
-- `entity_timeline("ws-hr-03", 1d)` donne la chronologie d'une entité.
-- `auth_failure_anomalies()` repère les pics sans seuil fixe (`series_decompose_anomalies`).
+**Rapport Power BI** (7 pages, 24 visuels, 16 mesures) : Posture de sécurité · Incidents et risque · Attaquants et rejeu · Identité et agents IA · MITRE ATT&CK · Pilotage du SOC · Santé du SIEM.
 
-## 8. Tableaux de bord
+**Aperçu local** sans Fabric : `make apercu` affiche les mêmes tuiles, avec le même KQL, dans le navigateur.
 
-| Outil | Public | Pages |
-|---|---|---|
-| Real-Time Dashboard | analystes SOC | SOC temps réel · Investigation · Santé du SIEM |
-| Rapport Power BI | responsable SOC, RSSI | Posture · Incidents et risque · MITRE ATT&CK · Santé du SIEM |
+**Peut-on faire du Power BI avec l'essai Fabric ?** Oui : le rapport v1 a été publié et affiché dans l'essai le 17/12/2026. L'essai n'inclut ni Copilot, ni les agents de données ([Microsoft Learn](https://learn.microsoft.com/fabric/fundamentals/fabric-trial)).
 
-**Peut-on faire du Power BI avec l'essai Fabric ?** D'après Microsoft Learn (page de l'essai, consultée le 17/12/2026), démarrer l'essai Fabric ajoute un essai individuel Power BI si l'on n'a pas déjà une licence payante, ce qui permet de publier des rapports dans un workspace. La licence Fabric (Free) seule ne le permet pas. Vérifiez dans le gestionnaire de compte (icône de profil) que l'essai Power BI apparaît. L'essai n'inclut pas Copilot ni les agents de données.
+## 7. Déploiement par notebook (essai Fabric)
 
-## 9. Déploiement pas à pas
-
-**Prérequis** : essai Fabric actif, un workspace neuf (par exemple `soc-dev`) sur la capacité d'essai, rôle Admin ou Membre.
-
-1. Dans le workspace : **Importer > Notebook** → `dist/nb_soc_deploy.ipynb`.
-2. Ouvrir le notebook → **Tout exécuter**. Il crée l'Eventhouse, la base, le tableau de bord, le modèle sémantique et le rapport.
-3. Modèle sémantique `SOC` → **Paramètres > Informations d'identification de la source** → OAuth2 avec votre compte. Puis **Actualiser** une fois (table de calendrier).
-4. Ouvrir le rapport `SOC`.
-5. **Pipeline de détection** (à créer à la main) : nouveau pipeline `pl_soc_detections` → activité **KQL** → base `kqldb_soc` → commande :
-   ```kusto
-   .set-or-append Alerts <| new_alerts(now())
-   ```
-   Planifier toutes les 5 minutes.
-6. **Activator** : dans un KQL queryset, exécuter la requête ci-dessous puis **Définir une alerte** → message Teams ou e-mail.
+1. Dans l'espace de travail : **Importer > Notebook > À partir de cet ordinateur** → `dist/nb_soc_deploy.ipynb`.
+2. Ouvrir le notebook → **Tout exécuter**. Il crée ou met à jour l'Eventhouse, la base, le tableau de bord, le modèle et le rapport. Il peut être relancé sans risque.
+3. Première fois seulement : modèle sémantique `SOC` → **Paramètres > Informations d'identification** → OAuth2 avec votre compte.
+4. Importer et exécuter `dist/nb_soc_automation.ipynb` : il configure le pipeline `pl_soc_detections`, le planifie toutes les 5 minutes **pendant 1 heure**, puis injecte une force brute en direct.
+5. **Alerte e-mail (Activator)** : base `kqldb_soc` → **Query with code** → exécuter la requête, puis **More > Add alert** :
    ```kusto
    Alerts
-   | where AlertTime > ago(5m) and Severity in ("High", "Critical")
-   | project AlertTime, Severity, RuleName, Entity
+   | where ingestion_time() > ago(5m) and Severity in ("High", "Critical")
+   | project AlertTime, Severity, RuleName, Entity, Evidence
    ```
-7. **Démo** : importer `dist/nb_soc_attack.ipynb`, l'exécuter, regarder le tableau de bord.
+   Fréquence 5 minutes, « Sur chaque événement », action **E-mail**, colonnes de contexte cochées.
+6. Démo complète : `dist/nb_soc_attack.ipynb` (12 minutes).
 
-Après la démo, suspendre la planification du pipeline pour ne pas consommer la capacité.
+> Le filtre porte sur `ingestion_time()` et non sur `AlertTime` : une alerte écrite quelques secondes après le passage d'Activator serait sinon perdue.
 
-> **Validé dans un vrai workspace Fabric (essai, 17/12/2026).** Le notebook crée l'Eventhouse, la base, le tableau de bord temps réel (3 pages), le modèle et le rapport Power BI (4 pages), avec les mêmes chiffres qu'en local (5 145 lignes brutes, 31 alertes). Trois corrections ont été nécessaires : base KQL créée par `creationPayload` (Fabric refuse une partie de définition vide) ; streaming désactivé sur `bronze_raw` (une update policy qui lit une autre table est interdite en streaming, or l'Eventhouse active le streaming par défaut) ; `clusterUri` renseigné dans le tableau de bord. Détail : `videos/journal_erreurs_et_solutions.md`.
->
-> **Reste à valider dans Fabric :** le pipeline planifié des détections et l'alerte Activator (création manuelle, §9).
+## 8. Déploiement par Git (CI/CD)
 
-## 10. Exploitation SOC
+| Élément | Rôle |
+|---|---|
+| `kql/`, `dashboard/`, `powerbi/`, `deploy/` | sources |
+| `fabric/` | mêmes éléments au **format Git de Fabric** (6 éléments), générés par `deploy/build_fabric_git.py` |
+| `fabric/parameter.yml` | valeurs qui changent entre DEV et PROD, remplacées par fabric-cicd |
+| `.github/workflows/ci.yml` | à chaque push : 5 contrôles, sur un émulateur Kusto neuf |
+| `.github/workflows/cd.yml` | à la demande, DEV ou PROD, approbation par l'environnement GitHub |
 
-| Sévérité | Prise en charge visée | Exemple |
-|---|---|---|
-| Critique | 15 min | chemin d'attaque, compte créé après intrusion |
-| Haute | 1 h | succès après échecs, beaconing, exfiltration |
-| Moyenne | 8 h ouvrées | force brute sans succès, tentative CVE |
+**Contrôles de la CI** : règles sur trois tirages différents (précision ≥ 95 %, rappel ≥ 80 %, aucune ligne perdue) ; 18 cas délicats, tuiles et modèle ; fichiers générés identiques à leur source, aucun secret, `parameter.yml` valide.
 
-**Qualifier une alerte** (le dernier état fait foi) :
+**Pour activer le CD** (pas encore fait) : une identité Entra ID avec fédération OIDC, le rôle Contributeur sur l'espace, et le réglage « Service principals can use Fabric APIs ». Aucun mot de passe n'est stocké dans GitHub.
 
-```kusto
-.set-or-append AlertTriage <| print AlertId="<id>", UpdatedAt=now(), Status="Closed", Analyst="a.analyste", Verdict="TruePositive", Comment="Poste isolé, compte désactivé"
-```
+**Branches recommandées** : une branche par changement → pull request → CI verte → fusion → DEV → approbation → PROD. Ne jamais modifier une règle dans le portail de production.
 
-**Playbook « intrusion confirmée »** : isoler le poste → bloquer l'IP C2 en sortie → désactiver les comptes utilisés ou créés → mesurer le volume exfiltré (`entity_timeline`) → notifier → retour d'expérience.
+## 9. Sécurité et confidentialité
 
-**Cadre légal au Maroc** : les journaux contiennent des données personnelles (loi 09-08, CNDP). Les organisations soumises à la loi 05-20 sur la cybersécurité ont des obligations de déclaration d'incident auprès de la DGSSI. Pour une entreprise soumise au droit européen : NIS2 et RGPD. Faire valider les durées et les délais par le juridique.
+- Moindre privilège : analystes en Lecteur ; rôles KQL `viewers` et `ingestors`.
+- Aucun secret dans le code : jeton de session du notebook, OIDC pour la CI.
+- Partage hors du SOC par `events_pseudonymized()` : comptes hachés, dernier octet des adresses effacé. Un hachage sans secret reste une pseudonymisation, pas une anonymisation.
+- Les textes venus de l'attaquant (nom d'utilisateur, URL, ligne de commande, prompt) sont toujours traités comme des données.
 
-## 11. Sécurité, CI/CD, capacité
+## 10. Coût et capacité
 
-- **Accès** : workspace en moindre privilège (analystes en Viewer) ; rôles de base KQL `viewers` et `ingestors` ; aucun secret dans le code (jeton de session du notebook).
-- **CI/CD** : ce dépôt est la source de vérité ; `tests/test_siem.py` et `tests/test_artifacts.py` sur l'émulateur avant fusion ; workspaces `dev` puis `prod` avec le même notebook de déploiement. L'intégration Git de Fabric peut compléter pour les éléments modifiés dans le portail.
-- **Capacité** : suivre la consommation avec l'application Capacity Metrics. L'essai dure 60 jours ; exporter le code et les captures avant sa fin.
+- Pipeline et alerte toutes les 5 minutes : la capacité reste active en continu. En essai, la planification s'arrête seule après 1 heure ; penser aussi à **arrêter la règle Activator** après une démo.
+- Leviers : cache chaud court sur le brut, vue matérialisée pour l'historique, fenêtres courtes, rétention par table. Suivi avec l'application Capacity Metrics.
+- L'essai dure 60 jours : tout est dans Git, donc rien n'est perdu à la fin.
 
-## 12. Tests et résultats
+## 11. Tests
 
 ```powershell
 docker compose -f tests/docker-compose.yml up -d
@@ -180,16 +178,28 @@ docker compose -f tests/docker-compose.yml up -d
 python tests/test_siem.py
 ```
 ```powershell
+python tests/test_cas_delicats.py
+```
+```powershell
 python tests/test_artifacts.py
 ```
 
-Les derniers résultats sont dans `tests/last_results.json`. Ils prouvent la **logique** des règles sur des données simulées : ils ne disent rien du taux de faux positifs sur un trafic réel. Avant une mise en production, faire tourner les règles sans notification pendant quelques jours et régler les seuils.
+**Derniers résultats** (24 h simulées, tirage 7) : 6 630 lignes brutes = 6 494 normalisées + 136 rejetées ; 21 règles sur 21 déclenchées ; 53 alertes regroupées en 18 incidents ; 18 cas délicats sur 18.
+Ils prouvent la **logique** des règles, pas le taux de faux positifs sur un trafic réel. Avant une mise en production : faire tourner les règles sans notification quelques jours et régler les seuils.
 
-## 13. Limites et suites possibles
+## 12. Limites
 
-- Données simulées uniquement ; CTI simulée (à remplacer par un vrai flux, par exemple abuse.ch ou MISP).
-- Format PAN-OS réduit à 14 colonnes, pas le format complet du constructeur.
-- Pas d'enrichissement ASN.
-- Réponse automatisée limitée à la notification ; un SOAR complet reste à construire.
-- R04 rattache les premiers balisages à l'alerte, pas tous les suivants (suppression des doublons).
-- Suites : Eventstream, règles Sigma converties en KQL, OneLake availability + Direct Lake pour l'historique long, agent d'investigation (indisponible sur la capacité d'essai).
+- Données et flux de menaces simulés (à remplacer par exemple par abuse.ch ou MISP).
+- Format PAN-OS réduit à 14 colonnes ; pas d'enrichissement ASN.
+- Réponse limitée à la notification : pas d'isolement automatique d'un poste.
+- Délais du SOC (MTTA, MTTR) simulés : ils montrent l'indicateur, pas une vraie équipe.
+
+## 13. Recommandations
+
+| Priorité | Action | Pourquoi |
+|---|---|---|
+| 1 | Brancher une vraie source par Eventstream | Passer de la simulation au réel |
+| 2 | Activer le CD avec OIDC | Fermer la boucle Git → Fabric |
+| 3 | Convertir quelques règles Sigma en KQL | Profiter des règles de la communauté |
+| 4 | OneLake availability + Direct Lake pour l'historique long | Rapports sur un an sans charger l'Eventhouse |
+| 5 | Agent d'enquête branché sur `investigation_pack()`, en lecture seule | Tendance « agentic SOC », avec un humain qui décide |

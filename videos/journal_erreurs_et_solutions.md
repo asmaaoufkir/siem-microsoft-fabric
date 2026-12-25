@@ -26,3 +26,39 @@ le notebook est idempotent (il réutilise l'Eventhouse déjà créée).
 |---|---|---|---|
 | 20:48–21:18 | 1er tournage | Enregistrement lancé, mais l'attaque n'a jamais atteint l'Eventhouse : aucune nouvelle alerte (dernière à 16:24), notebook sans sortie. Vidéo inutilisable (`attaque_direct_brut.mkv`, sans Fabric). | Vérifier dans le tableau de bord qu'une nouvelle alerte apparaît avant de clore le tournage. |
 | 22:22–22:35 | 2e tournage | `nb_soc_attack` lancé depuis le navigateur intégré : 12 min 14 s, 110 événements injectés, 1re alerte à 22:26:53 (4 min), 8 alertes au total. Tableau de bord : 29 → 37 alertes, critiques 4 → 6 ; incident ws-hr-03 : 8 → 15 alertes. | ✅ `attaque_direct_v2.mkv` + captures dans la série vidéo. |
+
+## Détections planifiées et alerte Activator, dans Fabric (nuit du 24 au 25/12/2026)
+
+`nb_soc_automation` lancé depuis le navigateur intégré : pipeline `pl_soc_detections` configuré par l'API, planifié toutes les 5 minutes pendant 1 heure, puis force brute SSH en direct. Le notebook n'exécute **pas** les détections lui-même : seul le pipeline peut trouver l'attaque.
+
+| Heure du journal | Ce qui s'est passé |
+|---|---|
+| :48 | 1er passage du pipeline : 8 événements reçus, sous le seuil de 20, aucune alerte |
+| :53 | 2e passage : **R01 Medium** (force brute) |
+| :56 | L'attaquant réussit sa connexion |
+| :58 | 3e passage : **R02 High** (succès après échecs), R01 n'est pas répétée |
+| 01:01:39 | **Activator se déclenche** (1 activation) pour l'alerte High |
+| 01:03 | 4e passage : aucune nouvelle alerte, donc pas de doublon. Les 4 exécutions sont « Scheduled / Completed » |
+
+| # | Problème | Cause | Solution |
+|---|---|---|---|
+| 6 | Deux fenêtres de l'éditeur de pipeline se figent (choix de la base, aperçu JSON), rien n'est enregistré | Interface Fabric dans le navigateur intégré | Pipeline défini **par le code**, avec l'API : plus fiable, et versionnable |
+| 7 | Relancer le pipeline sur un même créneau pourrait écrire deux fois | L'écriture `.set-or-append` ajoute toujours | Étiquette `ingest-by:<créneau>` + `ingestIfNotExists` |
+| 8 | L'alerte e-mail peut rater une alerte écrite juste après le passage d'Activator | Filtre sur `AlertTime`, l'heure du créneau | Filtre sur `ingestion_time()` : même leçon que pour les logs en retard |
+| 9 | Bouton « Add alert » grisé | La requête doit avoir été exécutée d'abord | Exécuter, puis créer l'alerte |
+| 10 | Action proposée par défaut : message Teams | Réglage d'usine d'Activator | Choisir **E-mail** |
+| 11 | Captures entièrement grises dans le navigateur intégré | Taille d'écran simulée pendant que le panneau est masqué | Revenir à la taille normale du panneau |
+
+## Développement de la version 2 (sur l'émulateur et la CI)
+
+| # | Problème | Solution |
+|---|---|---|
+| 12 | La CI échoue avec une erreur 429 : trop de commandes à la suite sur l'émulateur | Nouvel essai avec attente croissante dans `kql_client.py` |
+| 13 | Passer de v1 à v2 sur une base remplie : les colonnes ajoutées bloquent les écritures | `extend_schema=true`, et un test de mise à jour |
+| 14 | L'attaquant devient « habituel » après sa première connexion | Adresses en alerte exclues de la référence, sauf faux positif confirmé |
+| 15 | R13 accuse une victime qui travaille pendant qu'on bombarde son MFA | Exiger le même pays pour les refus et la connexion acceptée |
+| 16 | Un balayage web passe inaperçu | Nouvelle règle R21 |
+| 17 | Le graphe perd des étapes si le même poste est attaqué deux fois | Rattacher chaque étape à la dernière entrée |
+| 18 | `make retard` affichait 42 échecs au lieu de 40 : 2 lignes livrées en double | Dédoublonner dans la démo aussi |
+| 19 | Docker Desktop refuse de démarrer (fichier resté d'une session) | `scripts/reparer_docker.ps1` |
+| 20 | 2 secondes d'attente à chaque requête sous Windows | `127.0.0.1` au lieu de `localhost` (essai IPv6 d'abord) |

@@ -1,6 +1,6 @@
-# Ce qui a été fait, pourquoi, et l'équivalent ELK
+# Ce qui a été fait, pourquoi, et l'équivalent ELK (v2)
 
-Point de départ : le **SIEM Security Pack** (Elastic Stack 9.x, Docker). Ce document suit l'ordre de construction.
+Point de départ : le **SIEM Security Pack** (Elastic Stack 9.x, Docker) : 3 tableaux de bord, 8 règles, 4 sources.
 
 ## 1. Vocabulaire
 
@@ -18,45 +18,81 @@ Point de départ : le **SIEM Security Pack** (Elastic Stack 9.x, Docker). Ce doc
 | Règles de détection | Fonctions KQL + pipeline planifié |
 | Connecteurs d'alerte / Watcher | Activator |
 | Saved objects `.ndjson` | TMDL, PBIR, JSON du tableau de bord |
-| Docker Compose | Notebook de déploiement (API REST Fabric) |
+| Docker Compose | Notebook de déploiement, ou Git + fabric-cicd |
 
-## 2. Étape par étape
+## 2. Parité : tout ce que faisait le pack ELK
 
-| # | Ce qui a été fait | Pourquoi | Équivalent dans votre pack ELK |
+### Tableaux de bord
+
+| Tableau de bord ELK | Panneaux principaux | Dans Fabric |
+|---|---|---|
+| **Vue d'ensemble SIEM** | échecs de connexion, attaques web, IP hostiles, carte, top IP et pays, techniques ATT&CK, volume par source | pages **SOC temps réel** et **Chasse** ; Power BI **Posture** et **MITRE ATT&CK** |
+| **Chaîne d'attaque & Threat Hunting** | tactiques dans le temps, chemin d'attaque par poste, acteurs multi-sources, beaconing, volume par pays, pivot d'authentification, rejeu des kill chains | pages **Chaîne d'attaque** et **Chasse** ; Power BI **Attaquants et rejeu** |
+| **Santé du SIEM & Detection Engineering** | fraîcheur et silences, retard p50/p95, échecs de parsing, complétude des champs, couverture par étape, faux positifs potentiels | page **Santé du SIEM**, dans les deux outils |
+
+### Règles et procédures
+
+| ELK | Fabric |
+|---|---|
+| R1 force brute | R01 |
+| R2 succès après échecs | R02 |
+| R3 identifiants explicites puis privilèges | R03 |
+| R4 beaconing C2 | R04 |
+| R5 chemin d'attaque, 3 tactiques | R05 |
+| R6 à R8 Log4Shell, Spring4Shell, Shellshock | R06 à R08, avec désobfuscation |
+| SOP : 4 playbooks, SLA, RACI | 7 playbooks, objectifs calculés dans la base, escalade ([PLAYBOOKS.md](PLAYBOOKS.md)) |
+
+### Ce qui est nouveau par rapport au pack
+
+| Ajout | Tendance suivie |
+|---|---|
+| Source **Entra ID**, règles R13 à R16 | Attaques d'identité : phishing par code d'appareil, vol de jeton |
+| Source **passerelle IA**, règles R17 et R18 | Sécurité des agents IA (MITRE ATLAS) |
+| R19, R20 | L'attaquant qui aveugle le SIEM |
+| R09 à R12, R21 | Exfiltration, persistance, threat intel, voyage inhabituel, balayage |
+| Graphe d'attaque en KQL | Enquête par relations plutôt que par listes |
+| Dossier d'enquête JSON, textes hostiles signalés | « Agentic SOC » avec un humain qui décide |
+| Score de risque par entité, incidents | Risk-based alerting |
+| MTTD, MTTA, MTTR par priorité | Pilotage du SOC |
+| Pseudonymisation | RGPD, loi 09-08 |
+| CI qui rejoue les attaques, format Git de Fabric, fabric-cicd | Detection-as-code |
+| 18 cas délicats testés | Fiabilité ([CAS_DELICATS.md](CAS_DELICATS.md)) |
+
+## 3. Étape par étape
+
+| # | Ce qui a été fait | Pourquoi | Équivalent dans le pack ELK |
 |---|---|---|---|
-| 1 | Générateur de logs **bruts** (`generator/siem_gen.py`) avec vérité terrain | Tester le parsing comme avec de vraies sources et mesurer les détections | `generator/src/` (envoyait surtout de l'ECS déjà structuré) |
-| 2 | Table `bronze_raw` | Conserver l'original pour rejouer après correction d'un parser | Pas d'équivalent : Logstash n'indexait que le résultat |
-| 3 | 4 parsers KQL + update policy transactionnelle | Parsing versionné avec la base, sans serveur à maintenir | `logstash/pipeline/10` à `40` |
-| 4 | Table `parse_errors` | Voir ce qui n'est pas compris | Tags `_grokparsefailure` et `error.type` |
+| 1 | Générateur de logs **bruts**, 6 sources, attaques reproductibles à l'identique | Tester le parsing comme avec de vraies sources, comparer deux versions | `generator/src/` (surtout de l'ECS déjà structuré) |
+| 2 | Table `bronze_raw` | Garder l'original pour rejouer | Pas d'équivalent : seul le résultat était indexé |
+| 3 | 6 parsers KQL + update policy transactionnelle | Parsing versionné avec la base, sans serveur à maintenir | `logstash/pipeline/10` à `40` |
+| 4 | Table `parse_errors`, rejets groupés par forme, rejeu | Voir ce qui n'est pas compris, puis le récupérer | Tag `_grokparsefailure`, `error.type` |
 | 5 | Schéma ASIM + `class_uid` OCSF | Une règle marche pour toutes les sources | ECS |
-| 6 | GeoIP, étiquettes ATT&CK à l'ingestion | Contexte immédiat | Filtre `geoip`, blocs `threat.*` |
-| 7 | Tables Actifs, CTI, MITRE, exceptions | Prioriser et réduire le bruit | `threat-intel/load_ioc.py` (CTI) ; le reste est nouveau |
-| 8 | 12 détections en fonctions KQL | Detection-as-code testable | `detections/rules.py` (8 règles ES\|QL) |
-| 9 | Suppression des doublons par règle et entité | Éviter l'avalanche d'alertes | Agrégation `STATS ... BY entité` (la suppression native demande une licence Platinum) |
-| 10 | Incidents corrélés et score de risque pondéré | L'analyste traite un incident, pas 30 alertes | Nouveau (le panneau de classement des IP s'en approchait) |
-| 11 | Détection d'anomalies sans seuil | Repérer l'inhabituel | Nouveau (ML Elastic : licence payante) |
-| 12 | Vue matérialisée horaire | Rapports rapides sur l'historique | Transform (non utilisé dans le pack) |
-| 13 | Real-Time Dashboard généré par code | Suivi en direct | `kibana/dashboards/src/*.py` |
-| 14 | Modèle sémantique TMDL + rapport PBIR générés par code | Pilotage, DAX, partage avec la direction | Dashboard « Vue d'ensemble » |
-| 15 | Notebook de déploiement autonome | Reproductible en un clic, sans secret | `make up` |
-| 16 | Tests sur l'émulateur Kusto | Prouver avant de publier | `make rules-test`, `make dashboards-check` |
+| 6 | GeoIP et ATT&CK à l'ingestion | Contexte immédiat | Filtre `geoip`, blocs `threat.*` |
+| 7 | 21 détections en fonctions KQL, lues par heure d'arrivée | Testables, et robustes aux retards | `detections/rules.py` (8 règles ES\|QL) |
+| 8 | Suppression des doublons, écriture idempotente | Relancer sans créer d'alerte en double | `STATS ... BY entité` |
+| 9 | Incidents, graphe, score de risque | L'analyste traite une histoire, pas 50 alertes | Panneau de classement des IP |
+| 10 | Vue matérialisée horaire | Rapports rapides sur l'historique | Transform (non utilisé) |
+| 11 | Real-Time Dashboard et rapport Power BI générés par code | Revue et historique des changements | `kibana/dashboards/src/*.py` |
+| 12 | Pipeline planifié + alerte Activator | Détection sans personne devant l'écran | Règles Kibana + connecteur |
+| 13 | Notebook de déploiement autonome | Reproductible en un clic, sans secret | `make up` |
+| 14 | Format Git de Fabric, CI, CD | Aucune règle modifiée à la main en production | `make rules-test`, `make dashboards-check` |
 
-## 3. Les mêmes idées, en code
+## 4. Les mêmes idées, en code
 
-**Échecs par IP**
+**Échecs par adresse**
 
 ```esql
 FROM logs-* | WHERE event.outcome == "failure" | STATS failures = COUNT(*) BY source.ip | WHERE failures >= 20
 ```
 ```kusto
-SecurityEvents | where EventResult == "Failure" | summarize failures = count() by SrcIpAddr | where failures >= 20
+SecurityEvents | where EventResult == "Failure" | summarize failures = count_distinct(EventId) by SrcIpAddr | where failures >= 20
 ```
 
 **Parsing d'une ligne SSH**
 
 | Logstash | KQL |
 |---|---|
-| `grok { match => { "message" => "... Failed password for %{USERNAME:[user][name]} from %{IP:[source][ip]} ..." } }` | `extract_all(@"... (Failed\|Accepted) password for (\S+) from (\S+) ...", Raw)` |
+| `grok { match => { "message" => "... Failed password for %{USERNAME:[user][name]} from %{IP:[source][ip]} ..." } }` | `extract_all(@"... (Failed\|Accepted) password for (.*) from (\S+) port ...$", Raw)` : le nom est lu jusqu'au dernier `from` |
 
 **Agrégat continu**
 
@@ -64,36 +100,24 @@ SecurityEvents | where EventResult == "Failure" | summarize failures = count() b
 |---|---|
 | `PUT _transform/events_hourly` | `.create materialized-view mv_events_hourly on table SecurityEvents { ... }` |
 
-## 4. Résultats mesurés (données simulées, émulateur Kusto, 17/12/2026)
+## 5. Résultats mesurés (données simulées, émulateur Kusto)
 
-| Mesure | Valeur |
-|---|---|
-| Lignes brutes / normalisées / rejetées | 5 146 / 5 106 / 40 |
-| Règles déclenchées | 12 sur 12 |
-| Précision par règle | 100 % |
-| Étapes de la kill chain détectées | 10 sur 10 |
-| Escalade de privilèges : signaux seuls → avec règles | 50 % → 100 % des événements |
-| Command & control : signaux seuls → avec règles | 0 % → 77 % des événements |
-| Alertes regroupées | 11 incidents |
+| Mesure | v1 (17/12/2026) | v2 (25/12/2026) |
+|---|---|---|
+| Lignes brutes = normalisées + rejetées | 5 146 = 5 106 + 40 | 6 630 = 6 494 + 136 |
+| Sources | 4 | 6 |
+| Règles déclenchées | 12 sur 12 | 21 sur 21 |
+| Alertes → incidents | 32 → 8 | 53 → 18 |
+| Cas délicats testés | 0 | 18 sur 18 |
+| Pages du tableau de bord temps réel | 3 | 6 |
+| Pages Power BI | 4 | 7 |
 
-La précision de 100 % vient de données dont les attaques sont connues : elle valide la logique, pas la performance sur un trafic réel.
+La CI exige une précision d'au moins 95 % et un rappel d'au moins 80 % sur trois tirages différents. Ces chiffres valident la logique sur des attaques connues, pas la performance sur un trafic réel.
 
-Pendant les tests, deux défauts ont été trouvés et corrigés : R03 alertait sur un privilège sans rapport (précision 80 %), et la vue matérialisée était lue avant d'être matérialisée (0 ligne).
-
-## 5. Ce qu'ELK fait mieux
+## 6. Ce qu'ELK fait mieux
 
 - Recherche plein texte libre et analyzers : Elasticsearch reste plus riche.
 - Des centaines de règles et d'intégrations prêtes à l'emploi dans Elastic Security ; ici tout est à écrire.
 - Fonctionne hors cloud ; Fabric non.
 
-En environnement Microsoft, le SIEM prêt à l'emploi est **Microsoft Sentinel**, qui utilise aussi KQL. Ce projet ne le remplace pas : il montre la maîtrise du **data engineering** derrière un SIEM.
-
-## 6. Questions probables en entretien
-
-| Question | Réponse courte |
-|---|---|
-| Pourquoi pas Sentinel ? | Le but est de démontrer l'ingénierie de la donnée sur Fabric ; les requêtes KQL se transposent. |
-| Que se passe-t-il si un parser casse ? | La ligne reste dans `bronze_raw` et apparaît dans `parse_errors` ; on corrige puis on rejoue. |
-| Et les données en retard ? | Les fenêtres ont une minute de marge ; au-delà, rejouer la détection sur la période. La santé mesure la latence p95. |
-| Comment passer à l'échelle ? | Eventstream en amont, cache chaud réduit, vues matérialisées, capacité dimensionnée avec Capacity Metrics. |
-| Comment évitez-vous les faux positifs ? | Seuils testés, exceptions datées, suppression par entité, suivi analyste. |
+En environnement Microsoft, le SIEM prêt à l'emploi est **Microsoft Sentinel**, qui utilise aussi KQL. Ce projet ne le remplace pas : il montre le **data engineering** derrière un SIEM.

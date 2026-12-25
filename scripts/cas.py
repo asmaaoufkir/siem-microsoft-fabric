@@ -74,7 +74,7 @@ def retard() -> None:
     window = f"between (datetime({run}) - 16m .. datetime({run}))"
     print(f"{LINE}\nPassage de la règle R01 à {hm(run)}, fenêtre 16 min")
     for label, column in (("heure de l'événement", "TimeGenerated"), ("heure d'arrivée", "CollectedAt")):
-        n = K.query(f"SecurityEvents | where {column} {window} and SrcIpAddr == '{a['Ip']}' | count")[0]["Count"]
+        n = K.query(f"SecurityEvents | where {column} {window} and SrcIpAddr == '{a['Ip']}' | invoke dedup() | count")[0]["Count"]
         print(f"  filtre sur l'{label:<22} {n:>3} échecs vus")
     print(f"{LINE}\nAvec l'heure d'arrivée : alerte R01 à {hm(run)}")
 
