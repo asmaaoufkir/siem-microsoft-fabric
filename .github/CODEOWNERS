@@ -1,0 +1,5 @@
+# Qui doit relire les fichiers sensibles : les règles, leurs garde-fous et le déploiement.
+/kql/      @asmaaoufkir
+/tests/    @asmaaoufkir
+/deploy/   @asmaaoufkir
+/.github/  @asmaaoufkir

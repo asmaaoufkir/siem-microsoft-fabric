@@ -1,15 +1,16 @@
 # À chaque modification : tout le SIEM est déployé sur l'émulateur Kusto, attaqué, puis mesuré.
 name: CI
 on:
-  push:
-    branches: [main]
-  pull_request:
+  pull_request:            # avant chaque fusion
+  workflow_call:           # réutilisée par le CD, après chaque fusion
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"    # chaque matin à 06:00 UTC : détecte ce qui casse sans modification (image, dépendance)
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   detections:
@@ -24,9 +25,9 @@ jobs:
           - {seed: 33, offset: 7}
           - {seed: 5, offset: 14}
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.12"}
       - name: Démarrer l'émulateur Kusto
         run: |
@@ -35,15 +36,25 @@ jobs:
       - name: Précision >= 95 %, rappel >= 80 %, aucune ligne perdue
         env: {SEED: "${{ matrix.seed }}", END_OFFSET_H: "${{ matrix.offset }}"}
         run: python tests/test_siem.py -v
+      - name: Aucune règle moins bonne que sur main
+        if: always()
+        env: {BASE_SHA: "${{ github.event.pull_request.base.sha || github.event.before }}"}
+        run: python tests/garde_qualite.py "$BASE_SHA"
+      - name: Garder les mesures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: mesures-${{ matrix.seed }}
+          path: tests/last_results.json
 
   cas-delicats:
     name: Cas délicats et tableaux de bord
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}        # le test de mise à jour relit le tag v1.0
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}        # le test de mise à jour relit le tag v1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.12"}
       - name: Démarrer l'émulateur Kusto
         run: |
@@ -61,9 +72,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}        # le garde-fou de migration compare à la version précédente
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}        # le garde-fou de migration compare à la version précédente
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: {python-version: "3.12"}
       - name: Les fichiers générés correspondent à leur source
         run: |
@@ -73,8 +84,8 @@ jobs:
           python deploy/build_notebooks.py
           git diff --exit-code --stat
       - name: Aucune colonne renommée, supprimée ou retypée sans migration
+        env: {BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
           python deploy/schema_guard.py "$BASE"
       - name: Aucun secret ni adresse d'un vrai workspace
@@ -84,3 +95,16 @@ jobs:
         run: |
           pip install --quiet fabric-cicd==1.6.0
           python deploy/validate_parameters.py
+
+  # Un seul nom à exiger dans le ruleset, même si la liste des contrôles change.
+  feu-vert:
+    name: Feu vert
+    if: always()
+    needs: [detections, cas-delicats, livrables]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env: {ECHEC: "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}"}
+        run: |
+          echo "Un contrôle a échoué : $ECHEC"
+          test "$ECHEC" = false

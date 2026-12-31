@@ -13,13 +13,14 @@ Les données sont simulées, avec une vérité terrain : la qualité des détect
 | **2 niveaux de tableaux de bord** | Real-Time Dashboard (6 pages, 45 tuiles) et Power BI (7 pages) |
 | **18 cas délicats du SIEM** | logs en retard, doublons, horloge fausse, format changé, log falsifié… |
 | **17 pannes de Fabric provoquées** | capacité bridée, update policy muette, sécurité par ligne trop large, table supprimée, dérive avec Git… |
-| **CI / CD** | chaque push recrée une base, rejoue les attaques, exige 95 % de précision et 80 % de rappel |
+| **CI / CD** | chaque pull request recrée une base, rejoue les attaques, exige 95 % de précision et 80 % de rappel, et refuse une règle moins bonne que sur `main` |
 
 ## Documentation
 
 - [Documentation](docs/DOCUMENTATION.md) : architecture, règles, déploiement, limites
 - [Cas délicats du SIEM](docs/CAS_DELICATS.md) : ce qui casse la détection, et la réponse apportée
 - [Cas délicats de Fabric](docs/CAS_DELICATS_FABRIC.md) : ce qui casse la plateforme, prouvé dans l'essai
+- [CI/CD de production](docs/CICD.md) : ruleset, paquet signé, approbation, connexion Entra ID sans mot de passe
 - [Playbooks](docs/PLAYBOOKS.md) : triage, objectifs de service, réponse à incident
 - [Choix et équivalents ELK](docs/FAIT_POURQUOI_ET_EQUIVALENT_ELK.md)
 - [Guide d'entretien](docs/GUIDE_ENTRETIEN.md)
