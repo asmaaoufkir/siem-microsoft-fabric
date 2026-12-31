@@ -191,9 +191,9 @@ def as_code() -> None:
         meta = load(f)["metadata"]
         print(f"  {meta['type']:<14} {meta['displayName']:<18} {detail.get(meta['type'], lambda d: '')(f.parent)}")
     ci, cd = ((root / ".github/workflows" / n).read_text(encoding="utf-8") for n in ("ci.yml", "cd.yml"))
-    jobs = len(re.findall(r"(?m)^    runs-on:", ci)) - 1 + len(re.findall(r"\{seed:", ci))
-    print(f"{LINE}\nCI  à chaque push : {jobs} contrôles sur GitHub Actions")
-    print(f"CD  à la demande  : {re.search(r'options: .(.*?).$', cd, re.M)[1].replace(', ', ' ou ')}, avec fabric-cicd")
+    jobs = len(re.findall(r"(?m)^    runs-on:", ci)) - 2 + len(re.findall(r"\{seed:", ci))
+    print(f"{LINE}\nCI  avant chaque fusion : {jobs} contrôles sur GitHub Actions")
+    print(f"CD  après chaque fusion : {len(re.findall(r'(?m)^    environment:', cd))} déploiements avec approbation")
     cases = len(re.findall(r"(?m)^@case", (root / "tests/test_cas_delicats.py").read_text(encoding="utf-8")))
     print(f"{LINE}\nTests : {K.query('DetectionRules | count')[0]['Count']} règles, {cases} cas délicats")
 

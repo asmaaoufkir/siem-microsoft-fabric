@@ -162,12 +162,12 @@ En gras : ajoutées en v2. Les identifiants suivent ATT&CK v20 et MITRE ATLAS.
 | `kql/`, `dashboard/`, `powerbi/`, `deploy/` | sources |
 | `fabric/` | mêmes éléments au **format Git de Fabric** (6 éléments), générés par `deploy/build_fabric_git.py` |
 | `fabric/parameter.yml` | valeurs qui changent entre DEV et PROD, remplacées par fabric-cicd |
-| `.github/workflows/ci.yml` | à chaque push : 5 contrôles, sur un émulateur Kusto neuf |
-| `.github/workflows/cd.yml` | à la demande, DEV ou PROD, approbation par l'environnement GitHub |
+| `.github/workflows/ci.yml` | avant chaque fusion et chaque matin : 5 contrôles, sur un émulateur Kusto neuf |
+| `.github/workflows/cd.yml` | après chaque fusion : contrôles, paquet signé, approbation, déploiement |
 
 **Contrôles de la CI** : règles sur trois tirages différents (précision ≥ 95 %, rappel ≥ 80 %, aucune ligne perdue) ; 18 cas délicats du SIEM et 17 cas Fabric ; tuiles et modèle ; fichiers générés identiques à leur source ; aucune colonne renommée ou supprimée sans migration ; aucun secret, `parameter.yml` valide.
 
-**Pour activer le CD** (pas encore fait) : une identité Entra ID avec fédération OIDC, le rôle Contributeur sur l'espace, et le réglage « Service principals can use Fabric APIs ». Aucun mot de passe n'est stocké dans GitHub.
+**Production, approbation et connexion Entra ID sans mot de passe** : voir [CICD.md](CICD.md). Le déploiement dans Fabric reste éteint tant que la variable `FABRIC_CD` ne vaut pas `actif`.
 
 **Branches recommandées** : une branche par changement → pull request → CI verte → fusion → DEV → approbation → PROD. Ne jamais modifier une règle dans le portail de production.
 
