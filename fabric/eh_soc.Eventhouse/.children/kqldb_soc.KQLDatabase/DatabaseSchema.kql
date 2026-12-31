@@ -245,7 +245,7 @@
     arrived(s, e)
     | where EventCategory == "Authentication" and EventResult == "Failure" and isnotempty(SrcIpAddr)
     | summarize EventCount = count_distinct(EventId), accounts = dcount(TargetUsername), hosts = make_set_if(DvcHostname, isnotempty(DvcHostname), 10), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), EventIds = make_set(EventId, 2000) by SrcIpAddr
-    | where EventCount >= 20
+    | where EventCount >= 1
     | project RuleId = "R01", Entity = SrcIpAddr, SrcIpAddr, DvcHostname = tostring(hosts[0]), FirstSeen, LastSeen, EventCount, Evidence = bag_pack("accounts", accounts, "hosts", hosts), EventIds
 }
 
