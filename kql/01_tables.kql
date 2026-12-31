@@ -29,7 +29,8 @@
 .set-or-append PseudonymKey <| print CreatedAt = now(), Key = hash_sha256(strcat(new_guid(), new_guid(), new_guid(), new_guid())) | where toscalar(PseudonymKey | count) == 0
 
 // Rétention et cache chaud par niveau (équivalent des phases ILM)
-.alter-merge table bronze_raw policy retention softdelete = 30d
+// Le brut est gardé aussi longtemps que le propre : sans sauvegarde native, c'est lui qui permet de reconstruire SecurityEvents
+.alter-merge table bronze_raw policy retention softdelete = 90d
 
 .alter-merge table SecurityEvents policy retention softdelete = 90d
 
@@ -38,6 +39,10 @@
 .alter-merge table Alerts policy retention softdelete = 365d
 
 .alter-merge table DetectionRuns policy retention softdelete = 365d
+
+.alter-merge table AlertTriage policy retention softdelete = 365d
+
+.alter-merge table AlertNotifications policy retention softdelete = 365d
 
 .alter table bronze_raw policy caching hot = 3d
 
@@ -49,3 +54,14 @@
 .alter table bronze_raw policy ingestionbatching '{"MaximumBatchingTimeSpan": "00:00:30", "MaximumNumberOfItems": 500, "MaximumRawDataSizeMB": 1024}'
 
 .alter table SecurityEvents policy caching hot = 30d
+
+// Sans règle, une table garde tout son contenu dans le cache rapide, facturé plus cher
+.alter table parse_errors policy caching hot = 7d
+
+.alter table Alerts policy caching hot = 90d
+
+.alter table AlertTriage policy caching hot = 90d
+
+.alter table AlertNotifications policy caching hot = 90d
+
+.alter table DetectionRuns policy caching hot = 30d

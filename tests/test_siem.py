@@ -95,6 +95,11 @@ def main() -> int:
         "chasse : 2 chemins d'attaque, aucun utilisateur légitime accusé": len(result["attack_paths"]) == 2 and max(p["SpanMin"] for p in result["attack_paths"]) <= 45 and result["auth_pivot_benign"] == result["attackers_benign"] == 0,
         "chaque attaque injectée est détectée": all(r["Verdict"] == "DÉTECTÉE" for r in result["attack_replay"]),
     }
+    days = {r["TableName"]: r for r in k.mgmt(""".show tables details | project TableName,
+        Keep = toint(totimespan(todynamic(RetentionPolicy).SoftDeletePeriod) / 1d), Hot = toint(totimespan(todynamic(CachingPolicy).DataHotSpan) / 1d)""")}
+    growing = [days[t] for t in ("bronze_raw", "SecurityEvents", "parse_errors", "Alerts", "AlertTriage", "AlertNotifications", "DetectionRuns")]
+    checks["brut gardé aussi longtemps que le propre (reconstruction possible)"] = days["bronze_raw"]["Keep"] >= days["SecurityEvents"]["Keep"]
+    checks["conservation et cache limités sur chaque table qui grossit"] = all((r["Keep"] or 9999) <= 365 and (r["Hot"] or 9999) <= 90 for r in growing)      # vide = aucune limite
     result |= {"checks": checks, "run_at_utc": end.isoformat(), "duration_s": round(time.time() - t0)}
     if DB == "soc":
         (ROOT / "tests" / "last_results.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
