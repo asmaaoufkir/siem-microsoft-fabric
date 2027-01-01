@@ -32,11 +32,14 @@ def catch_up(k: Kusto, as_of: datetime, lookback: str = "1d") -> list[str]:
 
 # ---------------------------------------------------------------------- bronze -> silver
 def repair(k: Kusto, start: datetime, end: datetime) -> dict[str, int]:
-    """Réécrit dans silver (ou dans les rejets) les lignes restées dans bronze. Relançable : EventId écarte l'existant."""
-    done = {}
-    for table, function in (("SecurityEvents", "missing_events"), ("parse_errors", "missing_rejects")):
-        rows = k.mgmt(f".set-or-append {table} <| {function}({stamp(start)}, {stamp(end)})")
-        done[table] = sum(r["RowCount"] for r in rows)
+    """Réécrit dans silver (ou dans les rejets) les lignes restées dans bronze. Relançable : EventId écarte l'existant.
+    Heure par heure : sur une journée d'un coup, une petite base manque de mémoire. Interrompue, la réparation reprend où elle en était."""
+    done = {"SecurityEvents": 0, "parse_errors": 0}
+    hours = k.query(f"bronze_raw | where CollectedAt between ({stamp(start)} .. {stamp(end)}) | distinct Hour = bin(CollectedAt, 1h) | order by Hour asc")
+    for hour in (datetime.fromisoformat(r["Hour"].replace("Z", "+00:00")) for r in hours):
+        window = f"{stamp(max(hour, start))}, {stamp(min(hour + timedelta(hours=1), end))}"
+        for table, function in (("SecurityEvents", "missing_events"), ("parse_errors", "missing_rejects")):
+            done[table] += sum(r["RowCount"] for r in k.mgmt(f".set-or-append {table} <| {function}({window})"))
     return done
 
 
