@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = [*ROOT.glob("kql/*.kql"), ROOT / "generator/siem_gen.py", ROOT / "deploy/kql_client.py",
+FILES = [*ROOT.glob("kql/*.kql"), ROOT / "generator/siem_gen.py", ROOT / "generator/cti_partenaire.csv", ROOT / "deploy/kql_client.py",
          ROOT / "deploy/fabric_deploy.py", ROOT / "deploy/fabric_automation.py", ROOT / "deploy/platform_ops.py",
          ROOT / "deploy/fabric_proof.py", ROOT / "deploy/schema_guard.py", ROOT / "tests/test_siem.py", ROOT / "tests/test_cas_fabric.py",
          ROOT / "dashboard/RealTimeDashboard.json",

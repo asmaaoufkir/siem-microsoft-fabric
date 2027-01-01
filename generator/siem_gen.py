@@ -13,12 +13,14 @@ Bibliothèque standard uniquement : le fichier tourne tel quel dans un notebook 
 from __future__ import annotations
 
 import base64
+import csv
 import hashlib
 import json
 import functools
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 # Blocs d'adresses publics utilisés pour la géolocalisation (données simulées).
 ATTACK_NETS = ["5.188.206", "45.155.205", "185.220.101", "91.240.118", "218.92.0",
@@ -426,6 +428,9 @@ class Generator:
                 "Confidence": self.r.choice(["High", "Medium"])}
                for ip, s in self.attackers.items() if s.endswith("c2") or self.r.random() < coverage]
         out += [{"Indicator": self._ip(), "Feed": "sim-abuse-ip", "Confidence": "Low"} for _ in range(noise)]
+        # Flux d'un partenaire : une adresse légitime dans ce fichier crée de fausses alertes (R11).
+        with open(Path(__file__).with_name("cti_partenaire.csv"), encoding="utf-8") as f:
+            out += list(csv.DictReader(f))
         return out
 
 
