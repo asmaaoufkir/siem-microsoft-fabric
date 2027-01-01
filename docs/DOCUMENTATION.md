@@ -52,12 +52,12 @@ L'alignement ASIM / OCSF porte sur les **noms et les classes** ; le schéma n'es
 
 | Table | Niveau | Contenu | Rétention / cache chaud |
 |---|---|---|---|
-| `bronze_raw` | bronze | ligne d'origine, source, heure d'arrivée | 30 j / 3 j |
+| `bronze_raw` | bronze | ligne d'origine, source, heure d'arrivée | 90 j / 3 j |
 | `SecurityEvents` | silver | événement normalisé, GeoIP, technique ATT&CK | 90 j / 30 j |
-| `parse_errors` | rejets | lignes illisibles, gardées pour rejeu | 30 j |
+| `parse_errors` | rejets | lignes illisibles, gardées pour rejeu | 30 j / 7 j |
 | `mv_events_hourly` | gold | volumes par heure | hérite |
-| `Alerts` | gold | une ligne par alerte, avec ses preuves (`EventIds`) | 365 j |
-| `AlertTriage` | gold | décisions des analystes, en ajout seul | défaut |
+| `Alerts` | gold | une ligne par alerte, avec ses preuves (`EventIds`) | 365 j / 90 j |
+| `AlertTriage` | gold | décisions des analystes, en ajout seul | 365 j / 90 j |
 | `Assets`, `ThreatIntel`, `MitreTechniques`, `DetectionRules`, `SlaTargets`, `Allowlist`, `SimTargets` | référence | contexte et configuration | défaut |
 
 La colonne `Labels` porte la vérité terrain simulée. **Aucune règle ne la lit** : elle ne sert qu'à mesurer la qualité.
