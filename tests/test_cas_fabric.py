@@ -289,7 +289,9 @@ def derive_git(k):
 
 @case("Table supprimée par erreur : silver est reconstruit depuis bronze, à l'identique")
 def table_supprimee(k):
-    k.ingest_bronze(brute_force(NOW - 3 * HOUR) + brute_force(NOW - 20 * MIN, user="admin"))
+    rows = brute_force(NOW - 3 * HOUR) + brute_force(NOW - 20 * MIN, user="admin")
+    rows[0]["CollectedAt"] = f"{NOW.astimezone(timezone.utc) - 2 * HOUR:%Y-%m-%dT%H}:00:00Z"   # pile entre deux tranches : réparée une seule fois
+    k.ingest_bronze(rows)
     print_ids = "SecurityEvents | summarize h = hash_sha256(strcat_array(array_sort_asc(make_list(EventId)), ''))"
     before = k.query(print_ids)[0]["h"]
     k.mgmt(".drop materialized-view mv_events_hourly")
@@ -307,6 +309,7 @@ def cout_des_tuiles(k):
     board = json.loads((ROOT / "dashboard/RealTimeDashboard.json").read_text(encoding="utf-8"))
     head = f"let _startTime = datetime({end - HOUR:%Y-%m-%dT%H:%M:%SZ}); let _endTime = datetime({end:%Y-%m-%dT%H:%M:%SZ}); let _entite = '';\n"
     total = count(k, "SecurityEvents")
+    assert repair(k, end - DAY, end) == {"SecurityEvents": 0, "parse_errors": 0}, "réparer une journée entière doit tenir en mémoire"
     k.ingest_bronze([r | {"CollectedAt": f"{end - 40 * DAY:%Y-%m-%dT%H:%M:%SZ}"} for r in brute_force(end - 40 * DAY, n=40)])
     for q in board["queries"]:
         k.query(head + q["text"])                                         # une tuile en erreur fait échouer le cas
